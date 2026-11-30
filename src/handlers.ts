@@ -37,11 +37,8 @@ async function getJwtKey(): Promise<CryptoKey | null> {
     return jwtKey;
   }
 
+  // Throws when SUPABASE_URL is not set; verifyJwt treats that as invalid
   const supabaseUrl = getSupabaseUrl();
-  if (!supabaseUrl) {
-    console.warn("SUPABASE_URL not set - JWT verification disabled");
-    return null;
-  }
 
   try {
     // Fetch JWKS from Supabase

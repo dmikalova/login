@@ -111,3 +111,11 @@ Deno.test("parseDomainFromHost - returns null for empty string", () => {
 Deno.test("parseDomainFromHost - returns domain for keyforge.cards", () => {
   assertEquals(parseDomainFromHost("login.keyforge.cards"), "keyforge.cards");
 });
+
+Deno.test("parseDomainFromHost - treats localhost as mklv.tech", () => {
+  assertEquals(parseDomainFromHost("localhost:8000"), "mklv.tech");
+});
+
+Deno.test("parseDomainFromHost - treats 127.0.0.1 as mklv.tech", () => {
+  assertEquals(parseDomainFromHost("127.0.0.1"), "mklv.tech");
+});
