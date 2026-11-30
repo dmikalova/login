@@ -1,7 +1,7 @@
 // Unit tests for template utilities
 
 import { assertEquals } from "@std/assert";
-import { escapeHtml, jsValue } from "../../src/templates.ts";
+import { escapeHtml, fillPlaceholders, jsValue } from "../../src/templates.ts";
 
 // escapeHtml tests
 
@@ -80,4 +80,31 @@ Deno.test("jsValue - handles URL with special characters", () => {
   assertEquals(result.endsWith('"'), true);
   // Should be valid JSON
   assertEquals(JSON.parse(result), url);
+});
+
+// fillPlaceholders tests
+
+Deno.test("fillPlaceholders - replaces every occurrence", () => {
+  assertEquals(
+    fillPlaceholders("{{A}} and {{A}}", { A: "x" }),
+    "x and x",
+  );
+});
+
+Deno.test("fillPlaceholders - allows spaces inside the braces", () => {
+  assertEquals(
+    fillPlaceholders("<title>{{ DOMAIN }}</title>", { DOMAIN: "mklv.tech" }),
+    "<title>mklv.tech</title>",
+  );
+});
+
+Deno.test("fillPlaceholders - keeps other names and lowercase names", () => {
+  assertEquals(
+    fillPlaceholders("{{ domain }} {{OTHER}}", { DOMAIN: "x" }),
+    "{{ domain }} {{OTHER}}",
+  );
+});
+
+Deno.test("fillPlaceholders - inserts $ patterns literally", () => {
+  assertEquals(fillPlaceholders("{{A}}", { A: "$&$1" }), "$&$1");
 });

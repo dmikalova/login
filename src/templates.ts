@@ -28,9 +28,23 @@ export async function renderTemplate(
     templateCache.set(filename, template);
   }
 
+  return fillPlaceholders(template, values);
+}
+
+/**
+ * Replace each {{NAME}} placeholder with its value. Spaces inside the braces
+ * are allowed ({{ NAME }}), because deno fmt adds them to HTML text.
+ * Exported for testing.
+ */
+export function fillPlaceholders(
+  template: string,
+  values: Record<string, string>,
+): string {
   let result = template;
   for (const [key, value] of Object.entries(values)) {
-    result = result.replaceAll(`{{${key}}}`, value);
+    const placeholder = new RegExp(`\\{\\{\\s*${key}\\s*\\}\\}`, "g");
+    // A replacer function keeps "$" in values literal
+    result = result.replace(placeholder, () => value);
   }
 
   return result;
