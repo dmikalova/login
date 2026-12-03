@@ -1,0 +1,484 @@
+package store
+
+import (
+	"context"
+	"crypto/sha256"
+	"errors"
+	"os"
+	"testing"
+	"time"
+)
+
+var t0 = time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+
+func hash(s string) []byte {
+	h := sha256.Sum256([]byte(s))
+
+	return h[:]
+}
+
+// stores returns the stores to test: Memory, and Postgres when
+// LOGIN_TEST_DATABASE_URL names a database with db/schema.hcl applied.
+func stores(t *testing.T) map[string]Store {
+	t.Helper()
+
+	out := map[string]Store{"memory": NewMemory()}
+
+	if url := os.Getenv("LOGIN_TEST_DATABASE_URL"); url != "" {
+		p, err := Open(context.Background(), url)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		t.Cleanup(p.Close)
+
+		for _, table := range []string{"users", "email_tokens", "pow_spent", "signing_keys", "audit_log", "daily_counts"} {
+			if _, err := p.pool.Exec(context.Background(), "DELETE FROM login."+table); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		out["postgres"] = p
+	}
+
+	return out
+}
+
+func newUser(
+	t *testing.T,
+	s Store,
+	provider, subject, email string,
+	verified bool,
+) (User, Identity) {
+	t.Helper()
+
+	u, id, err := s.CreateUser(
+		context.Background(),
+		User{Name: "Ada", AvatarCrop: 1, CreatedAt: t0, UpdatedAt: t0},
+		Identity{
+			Provider:      provider,
+			Subject:       subject,
+			Email:         email,
+			EmailVerified: verified,
+			CreatedAt:     t0,
+			LastUsedAt:    t0,
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return u, id
+}
+
+func TestUsersAndIdentities(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			u, first := newUser(t, s, ProviderGoogle, "g-1", "ada@example.com", true)
+
+			got, err := s.IdentityBySubject(ctx, ProviderGoogle, "g-1")
+			if err != nil || got.UserID != u.ID || !got.EmailVerified {
+				t.Fatalf("identity %+v, %v", got, err)
+			}
+
+			if _, _, err := s.CreateUser(
+				ctx,
+				User{Name: "B", CreatedAt: t0, UpdatedAt: t0},
+				Identity{
+					Provider:   ProviderGoogle,
+					Subject:    "g-1",
+					CreatedAt:  t0,
+					LastUsedAt: t0,
+				},
+			); !errors.Is(err, ErrConflict) {
+				t.Fatalf("duplicate subject: %v", err)
+			}
+
+			ids, err := s.UsersWithVerifiedEmail(ctx, "ada@example.com")
+			if err != nil || len(ids) != 1 || ids[0] != u.ID {
+				t.Fatalf("verified email users %v, %v", ids, err)
+			}
+
+			// An unverified email never matches.
+			newUser(t, s, ProviderDiscord, "d-9", "eve@example.com", false)
+
+			if ids, _ := s.UsersWithVerifiedEmail(ctx, "eve@example.com"); len(ids) != 0 {
+				t.Fatalf("unverified email matched %v", ids)
+			}
+
+			if err := s.DeleteIdentity(ctx, u.ID, first.ID); !errors.Is(err, ErrLastIdentity) {
+				t.Fatalf("delete last identity: %v", err)
+			}
+
+			second, err := s.AddIdentity(
+				ctx,
+				Identity{
+					UserID:     u.ID,
+					Provider:   ProviderDiscord,
+					Subject:    "d-1",
+					CreatedAt:  t0,
+					LastUsedAt: t0,
+				},
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if _, err := s.AddIdentity(
+				ctx,
+				Identity{
+					UserID:     u.ID,
+					Provider:   ProviderDiscord,
+					Subject:    "d-1",
+					CreatedAt:  t0,
+					LastUsedAt: t0,
+				},
+			); !errors.Is(
+				err,
+				ErrConflict,
+			) {
+				t.Fatalf("add duplicate: %v", err)
+			}
+
+			if err := s.DeleteIdentity(
+				ctx,
+				"00000000-0000-4000-8000-000000000000",
+				second.ID,
+			); !errors.Is(
+				err,
+				ErrNotFound,
+			) {
+				t.Fatalf("delete the identity of another user: %v", err)
+			}
+
+			if err := s.DeleteIdentity(ctx, u.ID, second.ID); err != nil {
+				t.Fatal(err)
+			}
+
+			found, err := s.FindUsers(ctx, "ADA@example.com")
+			if err != nil || len(found) != 1 {
+				t.Fatalf("find by email: %v %v", found, err)
+			}
+
+			u.Name, u.AvatarCard = "Ada L", "card-1"
+			if err := s.UpdateUser(ctx, u); err != nil {
+				t.Fatal(err)
+			}
+
+			if got, _ := s.User(ctx, u.ID); got.Name != "Ada L" || got.AvatarCard != "card-1" {
+				t.Fatalf("updated user %+v", got)
+			}
+		})
+	}
+}
+
+func newSession(t *testing.T, s Store, userID, refresh string) Session {
+	t.Helper()
+
+	sess := Session{
+		ID:         NewID(),
+		UserID:     userID,
+		Provider:   ProviderGoogle,
+		AuthTime:   t0,
+		CreatedAt:  t0,
+		LastUsedAt: t0,
+		ExpiresAt:  t0.Add(time.Hour),
+	}
+	if err := s.CreateSession(context.Background(), sess, hash(refresh)); err != nil {
+		t.Fatal(err)
+	}
+
+	return sess
+}
+
+func TestRefreshRotation(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			u, _ := newUser(t, s, ProviderGoogle, "g-r", "", false)
+			sess := newSession(t, s, u.ID, "r1")
+			now := t0.Add(time.Minute)
+
+			got, rot, err := s.RotateRefresh(
+				ctx,
+				hash("r1"),
+				hash("r2"),
+				now,
+				10*time.Second,
+				24*time.Hour,
+			)
+			if err != nil || rot != Rotated || !got.ExpiresAt.Equal(now.Add(24*time.Hour)) {
+				t.Fatalf("rotate: %v %v %+v", rot, err, got)
+			}
+
+			// Two tabs at once: the second use inside the grace time changes nothing.
+			if _, rot, err := s.RotateRefresh(
+				ctx,
+				hash("r1"),
+				hash("r3"),
+				now.Add(5*time.Second),
+				10*time.Second,
+				24*time.Hour,
+			); err != nil ||
+				rot != Raced {
+				t.Fatalf("race: %v %v", rot, err)
+			}
+
+			// A reuse after the grace time revokes the session.
+			if _, _, err := s.RotateRefresh(
+				ctx,
+				hash("r1"),
+				hash("r4"),
+				now.Add(time.Minute),
+				10*time.Second,
+				24*time.Hour,
+			); !errors.Is(
+				err,
+				ErrReused,
+			) {
+				t.Fatalf("reuse: %v", err)
+			}
+
+			if got, _ := s.Session(ctx, sess.ID); got.RevokedAt.IsZero() {
+				t.Fatal("reuse did not revoke the session")
+			}
+
+			// The newest token is dead too, because the session is revoked.
+			if _, _, err := s.RotateRefresh(
+				ctx,
+				hash("r2"),
+				hash("r5"),
+				now.Add(2*time.Minute),
+				10*time.Second,
+				24*time.Hour,
+			); !errors.Is(
+				err,
+				ErrNotFound,
+			) {
+				t.Fatalf("token of a revoked session: %v", err)
+			}
+
+			if _, _, err := s.RotateRefresh(
+				ctx,
+				hash("unknown"),
+				hash("r6"),
+				now,
+				10*time.Second,
+				24*time.Hour,
+			); !errors.Is(
+				err,
+				ErrNotFound,
+			) {
+				t.Fatalf("unknown token: %v", err)
+			}
+
+			// An expired session refuses its token.
+			newSession(t, s, u.ID, "old")
+
+			if _, _, err := s.RotateRefresh(
+				ctx,
+				hash("old"),
+				hash("r7"),
+				t0.Add(2*time.Hour),
+				10*time.Second,
+				24*time.Hour,
+			); !errors.Is(
+				err,
+				ErrNotFound,
+			) {
+				t.Fatalf("expired session: %v", err)
+			}
+
+			// Sign out everywhere.
+			s3 := newSession(t, s, u.ID, "r8")
+			if err := s.RevokeUserSessions(ctx, u.ID, now); err != nil {
+				t.Fatal(err)
+			}
+
+			if got, _ := s.Session(ctx, s3.ID); got.Active(now) {
+				t.Fatal("session survived sign out everywhere")
+			}
+		})
+	}
+}
+
+func TestEmailTokensAndChallenges(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			tok := EmailToken{
+				Hash:      hash("e1"),
+				Email:     "ada@example.com",
+				Intent:    IntentLogin,
+				BindHash:  hash("b"),
+				ReturnURL: "https://keyforge.cards/",
+				CreatedAt: t0,
+				ExpiresAt: t0.Add(15 * time.Minute),
+			}
+
+			if err := s.CreateEmailToken(ctx, tok); err != nil {
+				t.Fatal(err)
+			}
+
+			if n, _ := s.CountEmailTokens(ctx, "ada@example.com", t0.Add(-time.Minute)); n != 1 {
+				t.Fatalf("count = %d", n)
+			}
+
+			got, err := s.ConsumeEmailToken(ctx, hash("e1"), t0.Add(time.Minute))
+			if err != nil || got.Email != "ada@example.com" ||
+				string(got.BindHash) != string(hash("b")) {
+				t.Fatalf("consume: %+v %v", got, err)
+			}
+
+			if _, err := s.ConsumeEmailToken(
+				ctx,
+				hash("e1"),
+				t0.Add(2*time.Minute),
+			); !errors.Is(
+				err,
+				ErrNotFound,
+			) {
+				t.Fatalf("replayed email token: %v", err)
+			}
+
+			tok.Hash = hash("e2")
+			_ = s.CreateEmailToken(ctx, tok)
+
+			if _, err := s.ConsumeEmailToken(
+				ctx,
+				hash("e2"),
+				t0.Add(16*time.Minute),
+			); !errors.Is(
+				err,
+				ErrNotFound,
+			) {
+				t.Fatalf("expired email token: %v", err)
+			}
+
+			ok, err := s.SpendChallenge(ctx, hash("c"), t0.Add(time.Hour))
+			if err != nil || !ok {
+				t.Fatalf("spend: %v %v", ok, err)
+			}
+
+			if ok, _ := s.SpendChallenge(ctx, hash("c"), t0.Add(time.Hour)); ok {
+				t.Fatal("challenge spent twice")
+			}
+
+			if err := s.Cleanup(ctx, t0.Add(48*time.Hour)); err != nil {
+				t.Fatal(err)
+			}
+
+			if n, _ := s.CountEmailTokens(ctx, "ada@example.com", t0.Add(-time.Minute)); n != 0 {
+				t.Fatalf("cleanup left %d tokens", n)
+			}
+		})
+	}
+}
+
+func TestDeleteUser(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			u, _ := newUser(t, s, ProviderEmail, "del@example.com", "del@example.com", true)
+			sess := newSession(t, s, u.ID, "d1")
+			_ = s.CreateEmailToken(
+				ctx,
+				EmailToken{Hash: hash("de"), Email: "del@example.com", Intent: IntentLogin,
+					ReturnURL: "x", CreatedAt: t0, ExpiresAt: t0.Add(time.Hour)},
+			)
+
+			if err := s.DeleteUser(ctx, u.ID); err != nil {
+				t.Fatal(err)
+			}
+
+			if _, err := s.User(ctx, u.ID); !errors.Is(err, ErrNotFound) {
+				t.Fatal("user survived")
+			}
+
+			if _, err := s.Session(ctx, sess.ID); !errors.Is(err, ErrNotFound) {
+				t.Fatal("session survived")
+			}
+
+			if _, err := s.IdentityBySubject(
+				ctx,
+				ProviderEmail,
+				"del@example.com",
+			); !errors.Is(
+				err,
+				ErrNotFound,
+			) {
+				t.Fatal("identity survived")
+			}
+
+			if n, _ := s.CountEmailTokens(ctx, "del@example.com", t0.Add(-time.Hour)); n != 0 {
+				t.Fatal("email token survived")
+			}
+		})
+	}
+}
+
+func TestKeysAuditCounts(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			_ = s.AddSigningKey(
+				ctx,
+				SigningKey{Kid: "a", Public: []byte{1}, PrivateEnc: []byte{2}, CreatedAt: t0},
+			)
+			_ = s.AddSigningKey(
+				ctx,
+				SigningKey{
+					Kid:        "b",
+					Public:     []byte{1},
+					PrivateEnc: []byte{2},
+					CreatedAt:  t0.Add(time.Hour),
+				},
+			)
+
+			keys, err := s.SigningKeys(ctx)
+			if err != nil || len(keys) != 2 || keys[0].Kid != "b" {
+				t.Fatalf("keys %+v %v", keys, err)
+			}
+
+			_ = s.DeleteSigningKeysBefore(ctx, t0.Add(time.Minute))
+
+			if keys, _ := s.SigningKeys(ctx); len(keys) != 1 {
+				t.Fatalf("keys after delete: %d", len(keys))
+			}
+
+			target := NewID()
+			if err := s.Audit(
+				ctx,
+				AuditEntry{At: t0, ActorID: NewID(), Action: "user.delete", TargetID: target,
+					Detail: map[string]string{"why": "request"}},
+			); err != nil {
+				t.Fatal(err)
+			}
+
+			got, err := s.AuditFor(ctx, target)
+			if err != nil || len(got) != 1 || got[0].Detail["why"] != "request" {
+				t.Fatalf("audit %+v %v", got, err)
+			}
+
+			_ = s.CountEvent(ctx, t0, ProviderGoogle, KindSignIn)
+			_ = s.CountEvent(ctx, t0.Add(time.Hour), ProviderGoogle, KindSignIn)
+
+			counts, err := s.DailyCounts(ctx, t0.Add(-24*time.Hour))
+			if err != nil || len(counts) != 1 || counts[0].Count != 2 {
+				t.Fatalf("counts %+v %v", counts, err)
+			}
+		})
+	}
+}
+
+func TestNewID(t *testing.T) {
+	id := NewID()
+	if !validID(id) || id[14] != '4' {
+		t.Fatalf("id %q", id)
+	}
+
+	if validID("not-a-uuid") || validID("00000000-0000-4000-8000-00000000000G") {
+		t.Fatal("validID accepted a bad ID")
+	}
+}

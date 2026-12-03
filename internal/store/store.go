@@ -1,0 +1,240 @@
+// Package store keeps the accounts, the sessions and the tokens of the login
+// service. Postgres is the production store. Memory is a store with the same
+// rules, for tests.
+//
+// The store never keeps a raw token: the refresh tokens, the email tokens
+// and the proof-of-work challenges are kept as SHA-256 hashes.
+package store
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"time"
+)
+
+// The errors of the store.
+var (
+	// ErrNotFound: no row, or a token that is used, expired or revoked.
+	ErrNotFound = errors.New("not found")
+	// ErrConflict: the identity belongs to a user already.
+	ErrConflict = errors.New("conflict")
+	// ErrLastIdentity: the identity is the last one of its user.
+	ErrLastIdentity = errors.New("the last identity of a user")
+	// ErrReused: a refresh token was used a second time after the grace
+	// time. The store revoked the session.
+	ErrReused = errors.New("refresh token reused")
+)
+
+// User is one account.
+type User struct {
+	ID   string
+	Name string
+	// AvatarCard is the card ID of the avatar. AvatarCrop is the version of
+	// the crop rule. The crop box is computed, not stored.
+	AvatarCard string
+	AvatarCrop int
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+// The identity providers.
+const (
+	ProviderGoogle  = "google"
+	ProviderDiscord = "discord"
+	ProviderEmail   = "email"
+)
+
+// Identity is one way to sign in to a user: a provider account or an email
+// address.
+type Identity struct {
+	ID       string
+	UserID   string
+	Provider string
+	// Subject is the provider's user ID. For the email provider it is the
+	// normalized email address.
+	Subject       string
+	Email         string
+	EmailVerified bool
+	Name          string
+	CreatedAt     time.Time
+	LastUsedAt    time.Time
+}
+
+// Session is one signed-in browser.
+type Session struct {
+	ID       string
+	UserID   string
+	Provider string
+	// AuthTime is the time of the last interactive sign-in.
+	AuthTime   time.Time
+	CreatedAt  time.Time
+	LastUsedAt time.Time
+	// ExpiresAt moves forward on each refresh: the rolling lifetime.
+	ExpiresAt time.Time
+	RevokedAt time.Time
+}
+
+// Active reports whether the session is usable at now.
+func (s Session) Active(now time.Time) bool {
+	return s.RevokedAt.IsZero() && now.Before(s.ExpiresAt)
+}
+
+// Rotation is the result of RotateRefresh.
+type Rotation int
+
+// The results of RotateRefresh.
+const (
+	// Rotated: the token was good, and the new token replaces it.
+	Rotated Rotation = iota + 1
+	// Raced: the token was used a moment ago, inside the grace time, for
+	// example by two tabs at once. Nothing changes and no new token exists.
+	Raced
+)
+
+// The email token intents.
+const (
+	IntentLogin = "login"
+	IntentLink  = "link"
+)
+
+// EmailToken is a sign-in link that an email carries.
+type EmailToken struct {
+	Hash       []byte
+	Email      string
+	Intent     string
+	LinkUserID string
+	// BindHash is the hash of the browser binding cookie of the request.
+	BindHash  []byte
+	ReturnURL string
+	CreatedAt time.Time
+	ExpiresAt time.Time
+}
+
+// SigningKey is one access token signing key. The private key is sealed
+// with the key encryption key of the config.
+type SigningKey struct {
+	Kid        string
+	Public     []byte
+	PrivateEnc []byte
+	CreatedAt  time.Time
+}
+
+// AuditEntry is one row of the audit log: an admin action or a security
+// event.
+type AuditEntry struct {
+	ID       int64
+	At       time.Time
+	ActorID  string
+	Action   string
+	TargetID string
+	Detail   map[string]string
+}
+
+// DailyCount is the number of sign-ins or sign-ups of one provider on one
+// day.
+type DailyCount struct {
+	Day      time.Time
+	Provider string
+	Kind     string
+	Count    int
+}
+
+// The kinds of DailyCount.
+const (
+	KindSignIn = "sign_in"
+	KindSignUp = "sign_up"
+)
+
+// Store is the storage of the login service.
+type Store interface {
+	IdentityBySubject(ctx context.Context, provider, subject string) (Identity, error)
+	// UsersWithVerifiedEmail returns the IDs of the users that have an
+	// identity with this verified email.
+	UsersWithVerifiedEmail(ctx context.Context, email string) ([]string, error)
+	CreateUser(ctx context.Context, u User, first Identity) (User, Identity, error)
+	// AddIdentity adds an identity to a user. It fails with ErrConflict if
+	// the provider and subject belong to a user already.
+	AddIdentity(ctx context.Context, id Identity) (Identity, error)
+	// TouchIdentity updates the email, the name and the last use.
+	TouchIdentity(ctx context.Context, id Identity) error
+	User(ctx context.Context, id string) (User, error)
+	UpdateUser(ctx context.Context, u User) error
+	Identities(ctx context.Context, userID string) ([]Identity, error)
+	// DeleteIdentity removes an identity of a user. It fails with
+	// ErrLastIdentity for the last one.
+	DeleteIdentity(ctx context.Context, userID, identityID string) error
+	// DeleteUser removes the user and every row that belongs to the user.
+	DeleteUser(ctx context.Context, id string) error
+	// FindUsers finds users by user ID or by email.
+	FindUsers(ctx context.Context, query string) ([]User, error)
+	UserCount(ctx context.Context) (int, error)
+
+	CreateSession(ctx context.Context, s Session, refreshHash []byte) error
+	Session(ctx context.Context, id string) (Session, error)
+	Sessions(ctx context.Context, userID string) ([]Session, error)
+	// RotateRefresh uses a refresh token once. A good token is replaced
+	// by newHash and moves the session expiry to now+lifetime. A used
+	// token inside grace gives Raced. A used token after grace revokes the
+	// session and gives ErrReused. An unknown, expired or revoked token
+	// gives ErrNotFound.
+	RotateRefresh(
+		ctx context.Context,
+		oldHash, newHash []byte,
+		now time.Time,
+		grace, lifetime time.Duration,
+	) (Session, Rotation, error)
+	RevokeSession(ctx context.Context, id string, now time.Time) error
+	RevokeUserSessions(ctx context.Context, userID string, now time.Time) error
+
+	CreateEmailToken(ctx context.Context, t EmailToken) error
+	CountEmailTokens(ctx context.Context, email string, since time.Time) (int, error)
+	// ConsumeEmailToken uses an email token once. A used, expired or
+	// unknown token gives ErrNotFound.
+	ConsumeEmailToken(ctx context.Context, hash []byte, now time.Time) (EmailToken, error)
+
+	// SpendChallenge records a proof-of-work challenge as used. It returns
+	// false if it was used before.
+	SpendChallenge(ctx context.Context, hash []byte, expires time.Time) (bool, error)
+
+	SigningKeys(ctx context.Context) ([]SigningKey, error)
+	AddSigningKey(ctx context.Context, k SigningKey) error
+	DeleteSigningKeysBefore(ctx context.Context, t time.Time) error
+
+	Audit(ctx context.Context, e AuditEntry) error
+	AuditFor(ctx context.Context, userID string) ([]AuditEntry, error)
+	RecentAudit(ctx context.Context, limit int) ([]AuditEntry, error)
+	CountEvent(ctx context.Context, day time.Time, provider, kind string) error
+	DailyCounts(ctx context.Context, since time.Time) ([]DailyCount, error)
+
+	// Cleanup deletes the expired tokens, challenges and sessions.
+	Cleanup(ctx context.Context, now time.Time) error
+}
+
+// NewID returns a random UUID (version 4).
+func NewID() string {
+	var b [16]byte
+
+	_, _ = rand.Read(b[:])
+	b[6] = b[6]&0x0f | 0x40
+	b[8] = b[8]&0x3f | 0x80
+
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
+}
+
+// Day returns the UTC date of t.
+func Day(t time.Time) time.Time {
+	y, m, d := t.UTC().Date()
+
+	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+}
+
+// Retention of the rows that Cleanup deletes.
+const (
+	// EmailTokenRetention keeps the email tokens for the per-email rate
+	// limit after they expire.
+	EmailTokenRetention = 24 * time.Hour
+	// SessionRetention keeps an ended session for reuse detection.
+	SessionRetention = 30 * 24 * time.Hour
+)

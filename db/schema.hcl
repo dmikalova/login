@@ -1,55 +1,377 @@
+# The login schema. CI applies it with Atlas before each deploy. The service
+# reads and writes only this schema. It does not read auth.users.
+
 schema "login" {
 }
 
-table "domain_logins" {
+# One account. The avatar is a card ID and the version of the crop rule; the
+# service computes the crop box.
+table "users" {
   schema = schema.login
 
   column "id" {
-    type = serial
+    type = uuid
     null = false
   }
+  column "display_name" {
+    type = text
+    null = false
+  }
+  column "avatar_card" {
+    type = text
+    null = true
+  }
+  column "avatar_crop" {
+    type    = integer
+    null    = false
+    default = 1
+  }
+  column "created_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+  column "updated_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
 
+  primary_key {
+    columns = [column.id]
+  }
+}
+
+# One way to sign in: a Google or Discord account, or an email address.
+table "identities" {
+  schema = schema.login
+
+  column "id" {
+    type = uuid
+    null = false
+  }
   column "user_id" {
     type = uuid
     null = false
   }
-
-  column "domain" {
-    type = varchar(255)
+  column "provider" {
+    type = text
     null = false
   }
-
-  column "first_login_at" {
+  column "subject" {
+    type = text
+    null = false
+  }
+  column "email" {
+    type = text
+    null = true
+  }
+  column "email_verified" {
+    type    = boolean
+    null    = false
+    default = false
+  }
+  column "name" {
+    type = text
+    null = true
+  }
+  column "created_at" {
     type    = timestamptz
     null    = false
     default = sql("now()")
   }
-
-  column "last_login_at" {
+  column "last_used_at" {
     type    = timestamptz
     null    = false
     default = sql("now()")
-  }
-
-  column "login_count" {
-    type    = integer
-    null    = false
-    default = 1
   }
 
   primary_key {
     columns = [column.id]
   }
 
-  unique "domain_logins_user_domain_unique" {
-    columns = [column.user_id, column.domain]
+  foreign_key "identities_user_fk" {
+    columns     = [column.user_id]
+    ref_columns = [table.users.column.id]
+    on_delete   = CASCADE
   }
 
-  index "domain_logins_user_id_idx" {
+  unique "identities_provider_subject_key" {
+    columns = [column.provider, column.subject]
+  }
+
+  index "identities_user_idx" {
     columns = [column.user_id]
   }
 
-  index "domain_logins_domain_idx" {
-    columns = [column.domain]
+  index "identities_verified_email_idx" {
+    columns = [column.email]
+    where   = "email_verified"
+  }
+}
+
+# One signed-in browser. expires_at moves forward on each refresh.
+table "sessions" {
+  schema = schema.login
+
+  column "id" {
+    type = uuid
+    null = false
+  }
+  column "user_id" {
+    type = uuid
+    null = false
+  }
+  column "provider" {
+    type = text
+    null = false
+  }
+  column "auth_time" {
+    type = timestamptz
+    null = false
+  }
+  column "created_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+  column "last_used_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+  column "expires_at" {
+    type = timestamptz
+    null = false
+  }
+  column "revoked_at" {
+    type = timestamptz
+    null = true
+  }
+
+  primary_key {
+    columns = [column.id]
+  }
+
+  foreign_key "sessions_user_fk" {
+    columns     = [column.user_id]
+    ref_columns = [table.users.column.id]
+    on_delete   = CASCADE
+  }
+
+  index "sessions_user_idx" {
+    columns = [column.user_id]
+  }
+}
+
+# The refresh tokens of a session, as SHA-256 hashes. A used token stays
+# until its session ends, for reuse detection.
+table "refresh_tokens" {
+  schema = schema.login
+
+  column "token_hash" {
+    type = bytea
+    null = false
+  }
+  column "session_id" {
+    type = uuid
+    null = false
+  }
+  column "created_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+  column "used_at" {
+    type = timestamptz
+    null = true
+  }
+
+  primary_key {
+    columns = [column.token_hash]
+  }
+
+  foreign_key "refresh_tokens_session_fk" {
+    columns     = [column.session_id]
+    ref_columns = [table.sessions.column.id]
+    on_delete   = CASCADE
+  }
+
+  index "refresh_tokens_session_idx" {
+    columns = [column.session_id]
+  }
+}
+
+# The sign-in links of the emails, as SHA-256 hashes. Single use, 15 minutes.
+table "email_tokens" {
+  schema = schema.login
+
+  column "token_hash" {
+    type = bytea
+    null = false
+  }
+  column "email" {
+    type = text
+    null = false
+  }
+  column "intent" {
+    type = text
+    null = false
+  }
+  column "link_user_id" {
+    type = uuid
+    null = true
+  }
+  column "bind_hash" {
+    type = bytea
+    null = true
+  }
+  column "return_url" {
+    type = text
+    null = false
+  }
+  column "created_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+  column "expires_at" {
+    type = timestamptz
+    null = false
+  }
+  column "used_at" {
+    type = timestamptz
+    null = true
+  }
+
+  primary_key {
+    columns = [column.token_hash]
+  }
+
+  foreign_key "email_tokens_link_user_fk" {
+    columns     = [column.link_user_id]
+    ref_columns = [table.users.column.id]
+    on_delete   = CASCADE
+  }
+
+  index "email_tokens_email_idx" {
+    columns = [column.email, column.created_at]
+  }
+}
+
+# The used proof-of-work challenges, so a solution works once.
+table "pow_spent" {
+  schema = schema.login
+
+  column "challenge_hash" {
+    type = bytea
+    null = false
+  }
+  column "expires_at" {
+    type = timestamptz
+    null = false
+  }
+
+  primary_key {
+    columns = [column.challenge_hash]
+  }
+}
+
+# The access token signing keys. The private key is sealed (AES-256-GCM)
+# with the key encryption key of the config.
+table "signing_keys" {
+  schema = schema.login
+
+  column "kid" {
+    type = text
+    null = false
+  }
+  column "public_key" {
+    type = bytea
+    null = false
+  }
+  column "private_key_enc" {
+    type = bytea
+    null = false
+  }
+  column "created_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+
+  primary_key {
+    columns = [column.kid]
+  }
+}
+
+# Admin actions and security events. The user IDs have no foreign key, so
+# an entry stays after the user is deleted. It holds no email address.
+table "audit_log" {
+  schema = schema.login
+
+  column "id" {
+    type = bigint
+    null = false
+    identity {
+      generated = ALWAYS
+    }
+  }
+  column "at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+  column "actor_id" {
+    type = uuid
+    null = true
+  }
+  column "action" {
+    type = text
+    null = false
+  }
+  column "target_id" {
+    type = uuid
+    null = true
+  }
+  column "detail" {
+    type    = jsonb
+    null    = false
+    default = "{}"
+  }
+
+  primary_key {
+    columns = [column.id]
+  }
+
+  index "audit_log_target_idx" {
+    columns = [column.target_id]
+  }
+}
+
+# Sign-ins and sign-ups per provider per day: counts only, no user IDs.
+table "daily_counts" {
+  schema = schema.login
+
+  column "day" {
+    type = date
+    null = false
+  }
+  column "provider" {
+    type = text
+    null = false
+  }
+  column "kind" {
+    type = text
+    null = false
+  }
+  column "count" {
+    type    = integer
+    null    = false
+    default = 0
+  }
+
+  primary_key {
+    columns = [column.day, column.provider, column.kind]
   }
 }
