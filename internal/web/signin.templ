@@ -1,0 +1,152 @@
+package web
+
+// SignInPage is the sign-in page: the providers and the email form.
+templ SignInPage(v SignInView) {
+	@page("Sign in", v.Me) {
+		<section class="panel">
+			if v.Me != nil && !v.ReAuth {
+				<h1>You are signed in</h1>
+				<p class="who">
+					@avatar(v.Me.Avatar, "md")
+					<strong>{ v.Me.Name }</strong>
+				</p>
+				<p class="row">
+					<a class="button primary" href={ templ.SafeURL(v.Return) }>Continue</a>
+					<a class="button" href="/account">Your account</a>
+				</p>
+				<p class="muted">To use another account, sign out first, then sign in again.</p>
+			} else {
+				if v.ReAuth {
+					<h1>Sign in again</h1>
+					<p>This page needs a recent sign-in. Sign in again to continue.</p>
+				} else {
+					<h1>Sign in to keyforge.cards</h1>
+					<p>One account for every keyforge.cards site.</p>
+				}
+				if v.Error != "" {
+					<p class="error" role="alert">{ v.Error }</p>
+				}
+				if v.Off {
+					<p class="notice">Sign-in is not available yet. Come back later.</p>
+				}
+				<div class="providers">
+					for _, p := range v.Providers {
+						<form method="post" action={ templ.SafeURL("/start/" + p.ID) }>
+							<input type="hidden" name="return" value={ v.Return }/>
+							<button type="submit" class={ "provider", p.ID }>Continue with { p.Label }</button>
+						</form>
+					}
+				</div>
+				if v.Email {
+					@emailForm("login", v.Return, "Email me a sign-in link")
+				}
+				<p class="fine">
+					Accounts are for people 13 and over. We keep only what the account needs.
+					See <a href="/privacy">how we use your data</a>.
+				</p>
+			}
+		</section>
+	}
+}
+
+// emailForm asks for an email address. The proof-of-work widget (pow.js)
+// fills the hidden pow field before the form can send.
+templ emailForm(intent, ret, label string) {
+	<form class="email" method="post" action="/email" data-pow="/pow/challenge">
+		<input type="hidden" name="intent" value={ intent }/>
+		<input type="hidden" name="return" value={ ret }/>
+		<input type="hidden" name="pow" value=""/>
+		<label for={ "email-" + intent }>Email</label>
+		<input id={ "email-" + intent } type="email" name="email" required autocomplete="email" maxlength="254" inputmode="email"/>
+		<button type="submit" class="primary" disabled>{ label }</button>
+		<p class="fine pow-status" aria-live="polite">This form needs JavaScript for a short spam check. It sets no cookie.</p>
+	</form>
+}
+
+// CheckEmailPage answers every email request the same way.
+templ CheckEmailPage(me *Me) {
+	@page("Check your email", me) {
+		<section class="panel">
+			<h1>Check your email</h1>
+			<p>If the address can get a link, we sent one. The link works once, for 15 minutes.</p>
+			<p class="muted">No email? Look in the spam folder, or wait a few minutes and try again.</p>
+		</section>
+	}
+}
+
+// EmailLandingPage is the page of an email link. It signs in on POST only.
+templ EmailLandingPage(v EmailLandingView) {
+	@page("Sign in", nil) {
+		<section class="panel">
+			<h1>Continue to sign in</h1>
+			<form method="post" action="/email/verify">
+				<input type="hidden" name="t" value={ v.Token }/>
+				<button type="submit" class="primary">Continue</button>
+			</form>
+		</section>
+	}
+}
+
+// EmailConfirmPage asks to confirm a link that opened in another browser.
+templ EmailConfirmPage(v EmailConfirmView) {
+	@page("Confirm sign-in", nil) {
+		<section class="panel">
+			<h1>Sign in on this device?</h1>
+			<p>This link was asked for in another browser. Continue only if you asked for it.</p>
+			<p>You will sign in as <strong>{ v.Masked }</strong>.</p>
+			<form method="post" action="/email/confirm">
+				<input type="hidden" name="ticket" value={ v.Ticket }/>
+				<button type="submit" class="primary">Sign in</button>
+				<a class="button" href="https://keyforge.cards">Cancel</a>
+			</form>
+		</section>
+	}
+}
+
+// LogoutPage confirms a sign-out. Sign-out is a POST, so a link alone
+// cannot sign a user out.
+templ LogoutPage(v LogoutView, me *Me) {
+	@page("Sign out", me) {
+		<section class="panel">
+			<h1>Sign out</h1>
+			<form method="post" action="/logout">
+				<input type="hidden" name="return" value={ v.Return }/>
+				<button type="submit" class="primary">Sign out</button>
+			</form>
+		</section>
+	}
+}
+
+// PrivacyPage is the privacy text of the accounts.
+templ PrivacyPage(me *Me) {
+	@page("Privacy", me) {
+		<section class="panel prose">
+			<h1>Privacy</h1>
+			<p>Accounts are for people 13 and over. An account is private. Nobody else sees your profile.</p>
+			<p>We use your account data to give you the account that you asked for (GDPR Art. 6(1)(b), the contract). We do not sell it, share it, or use it for ads.</p>
+			<h2>What we keep</h2>
+			<ul>
+				<li>Your display name and your card art avatar.</li>
+				<li>Each sign-in method: Google, Discord or email. For each one: the provider's user ID, the email address and whether the provider verified it, and the name that the provider gave.</li>
+				<li>Your sessions: when each one started, when it was last used and when it ends. A session ends after one year without use.</li>
+				<li>Sign-in links and refresh tokens, only as one-way hashes.</li>
+				<li>Counts of sign-ins per provider per day, with no user in them.</li>
+			</ul>
+			<h2>Cookies</h2>
+			<table>
+				<thead><tr><th>Cookie</th><th>Purpose</th><th>Lifetime</th></tr></thead>
+				<tbody>
+					<tr><td><code>kf_session</code></td><td>Keeps you signed in on the keyforge.cards sites (a 15-minute token)</td><td>Up to one year, renewed when you visit</td></tr>
+					<tr><td><code>kf_refresh</code></td><td>Renews the session; only login.keyforge.cards reads it</td><td>Up to one year, renewed when you visit</td></tr>
+					<tr><td><code>kf_oauth</code></td><td>Protects a sign-in with Google or Discord while it runs</td><td>10 minutes</td></tr>
+					<tr><td><code>kf_email</code></td><td>Ties an email link to the browser that asked for it</td><td>15 minutes</td></tr>
+					<tr><td><code>kf-theme</code>, <code>kf-theme-mode</code></td><td>The theme that you chose</td><td>One year</td></tr>
+				</tbody>
+			</table>
+			<p>These cookies are strictly necessary or keep a choice that you made. We do not track you. No page loads a third-party script.</p>
+			<h2>Your data</h2>
+			<p>On your <a href="/account">account page</a> you can download all your data as JSON, and delete your account. A delete removes your personal data at once and signs you out everywhere.</p>
+			<p>Game progress stays in your browser (localStorage) on each site. It is not in your account yet.</p>
+		</section>
+	}
+}

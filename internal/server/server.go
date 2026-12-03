@@ -1,0 +1,322 @@
+// Package server holds the HTTP routes of the login service:
+// login.keyforge.cards (sign-in, account, API, JWKS, refresh) and
+// admin.keyforge.cards (the admin hub).
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/a-h/templ"
+	"github.com/dmikalova/mklv-ui/ratelimit"
+	"github.com/dmikalova/mklv-ui/robots"
+
+	"github.com/dmikalova/login/client"
+	"github.com/dmikalova/login/internal/auth"
+	"github.com/dmikalova/login/internal/keys"
+	"github.com/dmikalova/login/internal/oauth"
+	"github.com/dmikalova/login/internal/pow"
+	"github.com/dmikalova/login/internal/seal"
+	"github.com/dmikalova/login/internal/store"
+	"github.com/dmikalova/login/internal/web"
+)
+
+// Options configure a Server.
+type Options struct {
+	Service *auth.Service
+	// Keys is nil when sign-in is off (no KEK).
+	Keys *keys.Manager
+	// Ring is nil when sign-in is off.
+	Ring      *seal.Keyring
+	Providers []oauth.Provider
+	// EmailOn turns the email form on.
+	EmailOn bool
+	BaseURL string
+	// AdminHost is the host of the admin hub.
+	AdminHost    string
+	CookieDomain string
+	Returns      Returns
+	Sites        []Site
+	Version      string
+	Dev          bool
+	Log          *slog.Logger
+	Now          func() time.Time
+	// HTTP fetches the site status. Nil gets a client with a timeout.
+	HTTP *http.Client
+}
+
+// Server serves the routes.
+type Server struct {
+	o        Options
+	svc      *auth.Service
+	verifier *client.Verifier
+	client   *client.Client
+	pow      *pow.Checker
+	provs    map[string]oauth.Provider
+	order    []string
+	log      *slog.Logger
+	now      func() time.Time
+	status   *statusChecker
+
+	startBucket   *ratelimit.Bucket
+	emailBucket   *ratelimit.Bucket
+	powBucket     *ratelimit.Bucket
+	refreshBucket *ratelimit.Bucket
+	verifyBucket  *ratelimit.Bucket
+}
+
+// New returns a Server.
+func New(o Options) *Server {
+	if o.Log == nil {
+		o.Log = slog.Default()
+	}
+
+	if o.Now == nil {
+		o.Now = time.Now
+	}
+
+	s := &Server{
+		o:             o,
+		svc:           o.Service,
+		provs:         map[string]oauth.Provider{},
+		log:           o.Log,
+		now:           o.Now,
+		startBucket:   ratelimit.NewBucket(6*time.Second, 10),
+		emailBucket:   ratelimit.NewBucket(3*time.Minute, 5),
+		powBucket:     ratelimit.NewBucket(2*time.Second, 20),
+		refreshBucket: ratelimit.NewBucket(time.Second, 30),
+		verifyBucket:  ratelimit.NewBucket(10*time.Second, 10),
+	}
+
+	for _, p := range o.Providers {
+		s.provs[p.Name()] = p
+		s.order = append(s.order, p.Name())
+	}
+
+	var ks client.KeySource = client.StaticKeys{}
+	if o.Keys != nil {
+		ks = o.Keys
+	}
+
+	s.verifier = &client.Verifier{
+		Keys:     ks,
+		Issuer:   o.BaseURL,
+		Audience: client.DefaultAudience,
+		Now:      o.Now,
+	}
+	s.client = client.New(client.Config{LoginURL: o.BaseURL, Keys: ks, Now: o.Now})
+
+	if o.Ring != nil {
+		s.pow = &pow.Checker{Ring: o.Ring, Spent: o.Service.Store, Now: o.Now}
+	}
+
+	s.status = newStatusChecker(o.Sites, o.HTTP, o.Now)
+
+	return s
+}
+
+// signInOn reports whether sign-in can work at all.
+func (s *Server) signInOn() bool { return s.o.Keys != nil && s.o.Ring != nil }
+
+// Handler returns every route, split by host.
+func (s *Server) Handler() http.Handler {
+	login := s.loginRoutes()
+	admin := s.adminRoutes()
+
+	root := http.NewServeMux()
+	root.Handle(s.o.AdminHost+"/", admin)
+	root.Handle("/", login)
+
+	if s.o.Dev {
+		// In dev the hub is also at /admin on the login host.
+		root.Handle("/admin/", http.StripPrefix("/admin", admin))
+	}
+
+	return ratelimit.Wrap(s.securityHeaders(root))
+}
+
+func (s *Server) loginRoutes() http.Handler {
+	mux := http.NewServeMux()
+	s.common(mux)
+
+	mux.HandleFunc("GET /{$}", s.signInPage)
+	mux.HandleFunc("GET /privacy", s.privacyPage)
+	mux.HandleFunc("POST /start/{provider}", s.start)
+	mux.HandleFunc("GET /callback/{provider}", s.callback)
+	mux.HandleFunc("GET /pow/challenge", s.powChallenge)
+	mux.HandleFunc("POST /email", s.emailRequest)
+	mux.HandleFunc("GET /email/verify", s.emailLanding)
+	mux.HandleFunc("POST /email/verify", s.emailVerify)
+	mux.HandleFunc("POST /email/confirm", s.emailConfirm)
+	mux.HandleFunc("GET /refresh", s.refreshRedirect)
+	mux.HandleFunc("POST /refresh", s.cors(s.refreshFetch))
+	mux.HandleFunc("OPTIONS /refresh", s.cors(nil))
+	mux.HandleFunc("GET /logout", s.logoutPage)
+	mux.HandleFunc("POST /logout", s.logout)
+	mux.HandleFunc("POST /logout-all", s.logoutAll)
+	mux.HandleFunc("GET /account", s.accountPage)
+	mux.HandleFunc("POST /account/name", s.accountName)
+	mux.HandleFunc("POST /account/avatar", s.accountAvatar)
+	mux.HandleFunc("POST /account/unlink", s.accountUnlink)
+	mux.HandleFunc("POST /account/delete", s.accountDelete)
+	mux.HandleFunc("GET /account/export", s.accountExport)
+	mux.HandleFunc("GET "+client.JWKSPath, s.jwks)
+	s.apiRoutes(mux)
+
+	return client.CrossOrigin(client.OriginPolicy{Origins: s.origins(), Dev: s.o.Dev})(mux)
+}
+
+// common adds the routes that both hosts serve.
+func (s *Server) common(mux *http.ServeMux) {
+	mux.Handle("GET /static/", web.Files.Handler())
+	mux.Handle("GET /favicon.svg", web.Files.File("img/favicon.svg"))
+	mux.Handle("GET /robots.txt", robots.Handler(robots.Policy(robots.App)))
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = io.WriteString(w, "ok")
+	})
+	mux.Handle("GET /version", client.VersionHandler(s.o.Version))
+}
+
+// origins are the origins that may call the API and POST forms: the
+// return hosts, the login host and the admin host.
+func (s *Server) origins() []string {
+	return append(s.o.Returns.Origins(), s.o.BaseURL, "https://"+s.o.AdminHost)
+}
+
+func (s *Server) securityHeaders(next http.Handler) http.Handler {
+	formTargets := []string{"'self'", "https://accounts.google.com", "https://discord.com"}
+	formTargets = append(formTargets, s.o.Returns.Origins()...)
+
+	if s.o.Dev {
+		formTargets = append(formTargets, "http://localhost:*", "http://127.0.0.1:*")
+	}
+
+	csp := strings.Join([]string{
+		"default-src 'self'",
+		"img-src 'self' https://storage.googleapis.com",
+		"style-src 'self'",
+		"style-src-attr 'unsafe-inline'",
+		"script-src 'self'",
+		"connect-src 'self'",
+		"font-src 'self' https://storage.googleapis.com",
+		"form-action " + strings.Join(formTargets, " "),
+		"frame-ancestors 'none'",
+		"base-uri 'none'",
+		"object-src 'none'",
+	}, "; ")
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", csp)
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Cross-Origin-Opener-Policy", "same-origin")
+		h.Set("X-Robots-Tag", robots.TagNoIndex)
+
+		if !s.o.Dev {
+			h.Set("Strict-Transport-Security", "max-age=31536000")
+		}
+
+		if !strings.HasPrefix(r.URL.Path, "/static/") {
+			h.Set("Cache-Control", "no-store")
+		}
+
+		r.Body = http.MaxBytesReader(w, r.Body, 32<<10)
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, c templ.Component) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+
+	if err := c.Render(r.Context(), w); err != nil {
+		s.log.Error("render a page", "error", err)
+	}
+}
+
+func (s *Server) message(w http.ResponseWriter, r *http.Request, status int, title, msg string) {
+	s.render(w, r, status, web.MessagePage(web.MessageView{
+		Title: title, Message: msg, Link: s.o.BaseURL + "/", LinkText: "Back to sign-in",
+	}, s.meOf(r)))
+}
+
+func (s *Server) fail(w http.ResponseWriter, r *http.Request, what string, err error) {
+	s.log.Error(what, "error", err)
+	s.message(
+		w,
+		r,
+		http.StatusInternalServerError,
+		"Something went wrong",
+		"Try again in a minute.",
+	)
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func (s *Server) jwks(w http.ResponseWriter, _ *http.Request) {
+	doc := client.JWKSDocument{Keys: []client.JWK{}}
+	if s.o.Keys != nil {
+		doc = s.o.Keys.JWKS()
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "public, max-age=300")
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	_ = json.NewEncoder(w).Encode(doc)
+}
+
+// Cleanup deletes the expired rows every hour until ctx ends.
+func (s *Server) Cleanup(ctx context.Context) {
+	t := time.NewTicker(time.Hour)
+	defer t.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			if err := s.svc.Store.Cleanup(
+				ctx,
+				s.now(),
+			); err != nil &&
+				!errors.Is(err, context.Canceled) {
+				s.log.Warn("clean up the expired rows", "error", err)
+			}
+		}
+	}
+}
+
+func (s *Server) providerLabel(id string) string {
+	switch id {
+	case store.ProviderGoogle:
+		return "Google"
+	case store.ProviderDiscord:
+		return "Discord"
+	case store.ProviderEmail:
+		return "Email"
+	}
+
+	return id
+}
+
+func (s *Server) buttons() []web.ProviderButton {
+	out := make([]web.ProviderButton, 0, len(s.order))
+	for _, id := range s.order {
+		out = append(out, web.ProviderButton{ID: id, Label: s.providerLabel(id)})
+	}
+
+	return out
+}

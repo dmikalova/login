@@ -1,0 +1,87 @@
+package web
+
+import "github.com/dmikalova/login/client"
+
+// page is the HTML shell of every page. The theme script runs before the
+// first paint, so it is not deferred. No page loads a third-party resource.
+templ page(title string, me *Me) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<meta name="robots" content="noindex, nofollow"/>
+			<meta name="referrer" content="no-referrer"/>
+			<title>{ title } · keyforge.cards</title>
+			<meta name="theme-color" content="#1a0f20"/>
+			<link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+			<script src={ Asset("js/theme.js") }></script>
+			<link rel="stylesheet" href={ Asset("css/theme.css") }/>
+			<link rel="stylesheet" href={ Asset("css/app.css") }/>
+			<script defer src={ Asset("js/pow.js") }></script>
+		</head>
+		<body>
+			@header(me)
+			<main>
+				{ children... }
+			</main>
+			@footer()
+		</body>
+	</html>
+}
+
+templ header(me *Me) {
+	<header class="top">
+		<div class="brand">
+			<a class="home" href="https://keyforge.cards" title="keyforge.cards" aria-label="keyforge.cards">
+				<svg class="logo" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true" focusable="false">
+					<rect width="32" height="32" rx="7" style="fill: var(--primary-container)"></rect>
+					<path d="M10.58 17.43L4.87 11.72L11.72 11.72L11.72 4.87L17.43 10.58L17.43 17.43L10.58 17.43M11.72 11.72L27.13 27.13M17.43 17.43L23.13 17.43M23.99 23.99L26.84 21.14" style="fill: none; stroke: var(--on-primary-container)" stroke-width="2.74" stroke-linecap="round" stroke-linejoin="round"></path>
+				</svg>
+			</a>
+			<a class="name" href="/">Account</a>
+		</div>
+		if me != nil {
+			<a class="person" href="/account" title="Your account">
+				@avatar(me.Avatar, "sm")
+				<span>{ me.Name }</span>
+			</a>
+		}
+	</header>
+}
+
+templ footer() {
+	<footer class="site">
+		<p>
+			<a href="https://keyforge.cards">keyforge.cards</a>
+			<span>·</span>
+			<a href="/privacy">Privacy</a>
+			<span>·</span>
+			<a href="https://github.com/dmikalova/login">Source</a>
+			<label class="theme-picker">Theme <select data-theme-picker aria-label="Theme"></select></label>
+		</p>
+		<p class="fine">Unofficial fan site. KeyForge, its card text and its card images are the property of Ghost Galaxy.</p>
+	</footer>
+}
+
+// avatar is the round card art of a user, or a plain circle.
+templ avatar(a *client.Avatar, size string) {
+	<span class={ "avatar", size }>
+		if a != nil && a.ImageURL() != "" {
+			<img src={ a.ImageURL() } style={ templ.SafeCSS(a.ImageStyle()) } alt="" loading="lazy"/>
+		}
+	</span>
+}
+
+// MessagePage shows a title and a message.
+templ MessagePage(v MessageView, me *Me) {
+	@page(v.Title, me) {
+		<section class="panel">
+			<h1>{ v.Title }</h1>
+			<p>{ v.Message }</p>
+			if v.Link != "" {
+				<p><a class="button" href={ templ.SafeURL(v.Link) }>{ v.LinkText }</a></p>
+			}
+		</section>
+	}
+}

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!--
+    The MKLV key, on a 45-degree grid. The bow is one loop: an M on top and
+    a V on the bottom. The M's right leg runs into K's upper arm, and the
+    shaft from the M valley is K's stem. K's lower arm and L's foot are the
+    teeth. mklv-theme fills the role placeholders for each theme and mode.
+  -->
+  <rect width="32" height="32" rx="7" fill="#383f69" />
+  <path
+    d="M10.58 17.43L4.87 11.72L11.72 11.72L11.72 4.87L17.43 10.58L17.43 17.43L10.58 17.43M11.72 11.72L27.13 27.13M17.43 17.43L23.13 17.43M23.99 23.99L26.84 21.14"
+    fill="none"
+    stroke="#a5abdd"
+    stroke-width="2.74"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

@@ -1,0 +1,298 @@
+package server
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"sort"
+	"strconv"
+	"time"
+
+	"github.com/dmikalova/login/client"
+	"github.com/dmikalova/login/internal/store"
+	"github.com/dmikalova/login/internal/web"
+)
+
+// adminRoutes are the routes of admin.keyforge.cards. Every page needs an
+// admin (the allowlist of the config) with a sign-in in the last 15
+// minutes, and an active session in the store. Every admin action that
+// reads or changes user data writes the audit log.
+func (s *Server) adminRoutes() http.Handler {
+	mux := http.NewServeMux()
+	s.common(mux)
+
+	pages := http.NewServeMux()
+	pages.HandleFunc("GET /{$}", s.adminOverview)
+	pages.HandleFunc("GET /users", s.adminUsers)
+	pages.HandleFunc("POST /users/{id}/export", s.adminExport)
+	pages.HandleFunc("POST /users/{id}/delete", s.adminDelete)
+	pages.HandleFunc("GET /audit", s.adminAudit)
+
+	guarded := s.client.Middleware(s.client.RequireAdmin(s.adminCheck(pages)))
+	guarded = client.CrossOrigin(
+		client.OriginPolicy{Origins: []string{"https://" + s.o.AdminHost}, Dev: s.o.Dev},
+	)(
+		guarded,
+	)
+
+	mux.Handle("/", guarded)
+
+	return mux
+}
+
+// adminCheck checks the allowlist and the session in the store, so a
+// removed admin or a revoked session stops at once, not when the token
+// expires.
+func (s *Server) adminCheck(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		u := client.UserFrom(r.Context())
+		if u == nil || !s.svc.IsAdmin(u.ID) {
+			http.Error(w, "not an admin", http.StatusForbidden)
+
+			return
+		}
+
+		sess, err := s.svc.Session(r.Context(), u.SessionID)
+		if err != nil || sess.UserID != u.ID {
+			http.Error(w, "the session ended", http.StatusUnauthorized)
+
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) adminView(r *http.Request, section string) web.AdminView {
+	v := web.AdminView{Section: section}
+	if r.Host != s.o.AdminHost {
+		v.Base = "/admin"
+	}
+
+	if u := client.UserFrom(r.Context()); u != nil {
+		v.Me = &web.Me{ID: u.ID, Name: u.Name, Avatar: u.Avatar, Admin: true}
+	}
+
+	return v
+}
+
+func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request) {
+	v := s.adminView(r, "")
+
+	n, err := s.svc.Store.UserCount(r.Context())
+	if err != nil {
+		s.fail(w, r, "count the users", err)
+
+		return
+	}
+
+	counts, err := s.svc.Store.DailyCounts(r.Context(), s.now().AddDate(0, 0, -30))
+	if err != nil {
+		s.fail(w, r, "read the counts", err)
+
+		return
+	}
+
+	v.UserTotal = n
+	v.Counts = countRows(counts)
+	v.Sites = s.status.Check(r.Context())
+	s.render(w, r, http.StatusOK, web.AdminPage(v))
+}
+
+// countRows joins the sign-in and sign-up counts of each day and provider.
+func countRows(counts []store.DailyCount) []web.CountRow {
+	rows := map[string]*web.CountRow{}
+
+	for _, c := range counts {
+		day := c.Day.Format(time.DateOnly)
+		k := day + "/" + c.Provider
+
+		row, ok := rows[k]
+		if !ok {
+			row = &web.CountRow{Day: day, Provider: c.Provider}
+			rows[k] = row
+		}
+
+		if c.Kind == store.KindSignUp {
+			row.SignUps += c.Count
+		} else {
+			row.SignIns += c.Count
+		}
+	}
+
+	out := make([]web.CountRow, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, *r)
+	}
+
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Day != out[j].Day {
+			return out[i].Day > out[j].Day
+		}
+
+		return out[i].Provider < out[j].Provider
+	})
+
+	return out
+}
+
+func (s *Server) adminUsers(w http.ResponseWriter, r *http.Request) {
+	v := s.adminView(r, "users")
+	v.Query = r.URL.Query().Get("q")
+
+	if v.Query != "" {
+		users, err := s.svc.Store.FindUsers(r.Context(), v.Query)
+		if err != nil {
+			s.fail(w, r, "find users", err)
+
+			return
+		}
+
+		for _, u := range users {
+			row, err := s.adminUser(r, u)
+			if err != nil {
+				s.fail(w, r, "load a user", err)
+
+				return
+			}
+
+			v.Users = append(v.Users, row)
+		}
+
+		admin := client.UserFrom(r.Context())
+		s.auditAdmin(
+			r,
+			admin.ID,
+			"admin.user_lookup",
+			"",
+			map[string]string{"results": strconv.Itoa(len(users))},
+		)
+	}
+
+	s.render(w, r, http.StatusOK, web.AdminPage(v))
+}
+
+func (s *Server) adminUser(r *http.Request, u store.User) (web.AdminUser, error) {
+	ids, err := s.svc.Store.Identities(r.Context(), u.ID)
+	if err != nil {
+		return web.AdminUser{}, err
+	}
+
+	sessions, err := s.svc.Store.Sessions(r.Context(), u.ID)
+	if err != nil {
+		return web.AdminUser{}, err
+	}
+
+	active := 0
+
+	for _, ss := range sessions {
+		if ss.Active(s.now()) {
+			active++
+		}
+	}
+
+	row := web.AdminUser{ID: u.ID, Name: u.Name, CreatedAt: u.CreatedAt, Sessions: active}
+	for _, id := range ids {
+		row.Identities = append(row.Identities, web.IdentityRow{
+			ID: id.ID, Provider: id.Provider, Label: s.providerLabel(id.Provider),
+			Detail: identityDetail(id), LastUsed: id.LastUsedAt,
+		})
+	}
+
+	return row, nil
+}
+
+func (s *Server) auditAdmin(
+	r *http.Request,
+	actor, action, target string,
+	detail map[string]string,
+) {
+	if err := s.svc.Audit(
+		r.Context(),
+		store.AuditEntry{ActorID: actor, Action: action, TargetID: target, Detail: detail},
+	); err != nil {
+		s.log.Error("write the audit log", "action", action, "error", err)
+	}
+}
+
+func (s *Server) adminExport(w http.ResponseWriter, r *http.Request) {
+	admin := client.UserFrom(r.Context())
+	id := r.PathValue("id")
+
+	if _, err := s.svc.Store.User(r.Context(), id); errors.Is(err, store.ErrNotFound) {
+		http.NotFound(w, r)
+
+		return
+	}
+
+	// The audit entry comes first: no export leaves without a record.
+	if err := s.svc.Audit(
+		r.Context(),
+		store.AuditEntry{ActorID: admin.ID, Action: "admin.user_export", TargetID: id},
+	); err != nil {
+		s.fail(w, r, "write the audit log", err)
+
+		return
+	}
+
+	s.sendExport(w, r, id)
+}
+
+func (s *Server) adminDelete(w http.ResponseWriter, r *http.Request) {
+	admin := client.UserFrom(r.Context())
+	id := r.PathValue("id")
+	v := s.adminView(r, "users")
+
+	if r.FormValue("confirm") != id {
+		v.Error = "Type the user ID to confirm the delete."
+		s.render(w, r, http.StatusBadRequest, web.AdminPage(v))
+
+		return
+	}
+
+	err := s.svc.Delete(r.Context(), id, admin.ID)
+
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		v.Error = "No user has that ID."
+	case err != nil:
+		s.fail(w, r, "delete a user", err)
+
+		return
+	default:
+		v.Notice = "The user is deleted and signed out everywhere."
+	}
+
+	s.render(w, r, http.StatusOK, web.AdminPage(v))
+}
+
+func (s *Server) adminAudit(w http.ResponseWriter, r *http.Request) {
+	v := s.adminView(r, "audit")
+
+	entries, err := s.svc.Store.RecentAudit(r.Context(), 200)
+	if err != nil {
+		s.fail(w, r, "read the audit log", err)
+
+		return
+	}
+
+	for _, e := range entries {
+		detail, _ := json.Marshal(e.Detail)
+		if len(e.Detail) == 0 {
+			detail = nil
+		}
+
+		v.Audit = append(
+			v.Audit,
+			web.AuditRow{
+				At:     e.At,
+				Actor:  e.ActorID,
+				Action: e.Action,
+				Target: e.TargetID,
+				Detail: string(detail),
+			},
+		)
+	}
+
+	s.render(w, r, http.StatusOK, web.AdminPage(v))
+}

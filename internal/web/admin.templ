@@ -1,0 +1,148 @@
+package web
+
+import (
+	"strconv"
+	"time"
+)
+
+// AdminPage is the admin hub at admin.keyforge.cards.
+templ AdminPage(v AdminView) {
+	@page("Admin", v.Me) {
+		<nav class="panel admin-nav" aria-label="Admin">
+			@adminLink(v, "", "Overview")
+			@adminLink(v, "users", "Users")
+			@adminLink(v, "audit", "Audit log")
+			<span class="placeholder" title="Later: each site's feedback in one inbox">Feedback inbox (later)</span>
+			<span class="placeholder" title="Later: mklv-ui preview and theme galleries">Theme gallery (later)</span>
+		</nav>
+		if v.Notice != "" {
+			<p class="notice panel" role="status">{ v.Notice }</p>
+		}
+		if v.Error != "" {
+			<p class="error panel" role="alert">{ v.Error }</p>
+		}
+		switch v.Section {
+			case "users":
+				@adminUsers(v)
+			case "audit":
+				@adminAudit(v)
+			default:
+				@adminOverview(v)
+		}
+	}
+}
+
+templ adminLink(v AdminView, section, label string) {
+	if v.Section == section {
+		<a href={ templ.SafeURL(v.Base + "/" + section) } aria-current="page">{ label }</a>
+	} else {
+		<a href={ templ.SafeURL(v.Base + "/" + section) }>{ label }</a>
+	}
+}
+
+templ adminOverview(v AdminView) {
+	<section class="panel">
+		<h1>Admin</h1>
+		<p><strong>{ strconv.Itoa(v.UserTotal) }</strong> accounts.</p>
+	</section>
+	<section class="panel">
+		<h2>Sites</h2>
+		<table>
+			<thead><tr><th>Site</th><th>Health</th><th>Version</th><th>Admin</th></tr></thead>
+			<tbody>
+				for _, s := range v.Sites {
+					<tr>
+						<td><a href={ templ.SafeURL(s.URL) }>{ s.Name }</a></td>
+						<td>
+							if s.Healthy {
+								<span class="ok">ok</span>
+							} else {
+								<span class="bad">{ s.Health }</span>
+							}
+							<span class="muted">{ strconv.FormatInt(s.Latency.Milliseconds(), 10) } ms</span>
+						</td>
+						<td>
+							if s.Version != "" {
+								{ s.Version }
+							} else {
+								<span class="muted" title="The site does not serve /version yet (client.VersionHandler)">not exposed</span>
+							}
+						</td>
+						<td><a href={ templ.SafeURL(s.Admin) }>/admin</a></td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	</section>
+	<section class="panel">
+		<h2>Sign-ins per day (30 days)</h2>
+		if len(v.Counts) == 0 {
+			<p class="muted">No sign-ins yet.</p>
+		} else {
+			<table>
+				<thead><tr><th>Day</th><th>Provider</th><th>Sign-ins</th><th>New accounts</th></tr></thead>
+				<tbody>
+					for _, c := range v.Counts {
+						<tr><td>{ c.Day }</td><td>{ c.Provider }</td><td>{ strconv.Itoa(c.SignIns) }</td><td>{ strconv.Itoa(c.SignUps) }</td></tr>
+					}
+				</tbody>
+			</table>
+		}
+	</section>
+}
+
+templ adminUsers(v AdminView) {
+	<section class="panel">
+		<h1>Users</h1>
+		<p class="muted">Find a user by user ID or email address, for a data request.</p>
+		<form method="get" action={ templ.SafeURL(v.Base + "/users") } class="inline" role="search">
+			<label for="q" class="sr">User ID or email</label>
+			<input id="q" name="q" value={ v.Query } placeholder="User ID or email" maxlength="254"/>
+			<button type="submit">Find</button>
+		</form>
+		if v.Query != "" && len(v.Users) == 0 {
+			<p class="muted">No user matches.</p>
+		}
+	</section>
+	for _, u := range v.Users {
+		<section class="panel">
+			<h2>{ u.Name }</h2>
+			<p><code>{ u.ID }</code> · created { u.CreatedAt.Format(time.DateOnly) } · { strconv.Itoa(u.Sessions) } sessions</p>
+			<ul class="identities">
+				for _, id := range u.Identities {
+					<li><span><strong>{ id.Label }</strong> { id.Detail }</span><span class="muted">Last used { id.LastUsed.Format(time.DateOnly) }</span></li>
+				}
+			</ul>
+			<div class="row">
+				<form method="post" action={ templ.SafeURL(v.Base + "/users/" + u.ID + "/export") }>
+					<button type="submit">Export JSON</button>
+				</form>
+				<form method="post" action={ templ.SafeURL(v.Base + "/users/" + u.ID + "/delete") }>
+					<label for={ "confirm-" + u.ID } class="sr">Type the user ID to confirm</label>
+					<input id={ "confirm-" + u.ID } name="confirm" placeholder="Type the user ID to delete" autocomplete="off" required/>
+					<button type="submit" class="danger">Delete user</button>
+				</form>
+			</div>
+		</section>
+	}
+}
+
+templ adminAudit(v AdminView) {
+	<section class="panel">
+		<h1>Audit log</h1>
+		<table>
+			<thead><tr><th>Time (UTC)</th><th>Action</th><th>Actor</th><th>Target</th><th>Detail</th></tr></thead>
+			<tbody>
+				for _, a := range v.Audit {
+					<tr>
+						<td>{ a.At.UTC().Format("2006-01-02 15:04") }</td>
+						<td>{ a.Action }</td>
+						<td><code>{ a.Actor }</code></td>
+						<td><code>{ a.Target }</code></td>
+						<td>{ a.Detail }</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	</section>
+}

@@ -1,0 +1,119 @@
+package web
+
+import "time"
+
+// AccountPage is the account page: profile, avatar, sign-in methods, data
+// and sessions.
+templ AccountPage(v AccountView) {
+	@page("Your account", &v.Me) {
+		if v.Notice != "" {
+			<p class="notice panel" role="status">{ v.Notice }</p>
+		}
+		if v.Error != "" {
+			<p class="error panel" role="alert">{ v.Error }</p>
+		}
+		<section class="panel">
+			<h1>Your account</h1>
+			<div class="profile">
+				@avatar(v.Me.Avatar, "lg")
+				<form method="post" action="/account/name" class="inline">
+					<label for="name">Display name</label>
+					<input id="name" name="name" value={ v.Me.Name } maxlength="40" required/>
+					<button type="submit">Save</button>
+				</form>
+			</div>
+		</section>
+		<section class="panel">
+			<h2>Avatar</h2>
+			<p class="muted">Pick the art of any KeyForge card.</p>
+			<form method="get" action="/account" class="inline" role="search">
+				<label for="q" class="sr">Card name</label>
+				<input id="q" name="q" value={ v.Query } placeholder="Card name" maxlength="64"/>
+				<button type="submit">Search</button>
+			</form>
+			if v.Query != "" && len(v.Results) == 0 {
+				<p class="muted">No card with art matches.</p>
+			}
+			if len(v.Results) > 0 {
+				<ul class="choices">
+					for _, c := range v.Results {
+						<li>
+							<form method="post" action="/account/avatar">
+								<input type="hidden" name="card" value={ c.CardID }/>
+								<button type="submit" class="choice" title={ c.Title }>
+									@avatar(c.Avatar, "md")
+									<span>{ c.Title }</span>
+								</button>
+							</form>
+						</li>
+					}
+				</ul>
+			}
+		</section>
+		<section class="panel">
+			<h2>Sign-in methods</h2>
+			<ul class="identities">
+				for _, id := range v.Identities {
+					<li>
+						<span><strong>{ id.Label }</strong> { id.Detail }</span>
+						<span class="muted">Last used { id.LastUsed.Format(time.DateOnly) }</span>
+						if len(v.Identities) > 1 {
+							<form method="post" action="/account/unlink">
+								<input type="hidden" name="id" value={ id.ID }/>
+								<button type="submit">Remove</button>
+							</form>
+						}
+					</li>
+				}
+			</ul>
+			if len(v.Identities) == 1 {
+				<p class="muted">You cannot remove your only sign-in method.</p>
+			}
+			if len(v.Linkable) > 0 || v.Email {
+				<h3>Add a sign-in method</h3>
+				<div class="providers">
+					for _, p := range v.Linkable {
+						<form method="post" action={ templ.SafeURL("/start/" + p.ID) }>
+							<input type="hidden" name="intent" value="link"/>
+							<button type="submit" class={ "provider", p.ID }>Add { p.Label }</button>
+						</form>
+					}
+				</div>
+				if v.Email {
+					@emailForm("link", v.AccountURL, "Add an email address")
+				}
+			}
+		</section>
+		<section class="panel">
+			<h2>Your data</h2>
+			<p><a class="button" href="/account/export" download="keyforge-account.json">Download my data (JSON)</a></p>
+			<p class="muted">Game progress is in your browser on each site, not in your account.</p>
+			<p class="muted">Your user ID: <code>{ v.Me.ID }</code></p>
+		</section>
+		<section class="panel">
+			<h2>Sessions</h2>
+			<div class="row">
+				<form method="post" action="/logout">
+					<button type="submit">Sign out</button>
+				</form>
+				<form method="post" action="/logout-all">
+					<button type="submit">Sign out everywhere</button>
+				</form>
+			</div>
+		</section>
+		<section class="panel danger">
+			<h2>Delete account</h2>
+			<p>This deletes your account and its data at once, and signs you out everywhere. You cannot undo it.</p>
+			if v.Fresh {
+				<form method="post" action="/account/delete">
+					<label for="confirm">Type <code>delete</code> to confirm</label>
+					<input id="confirm" name="confirm" autocomplete="off" required pattern="delete"/>
+					<button type="submit" class="danger">Delete my account</button>
+				</form>
+			} else {
+				<p class="muted">To delete the account, sign in again first.</p>
+				<p><a class="button" href={ templ.SafeURL(v.ReAuthURL) }>Sign in again</a></p>
+			}
+		</section>
+	}
+}
