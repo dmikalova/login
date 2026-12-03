@@ -1,0 +1,184 @@
+package client
+
+import (
+	"context"
+	"crypto/ed25519"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+)
+
+// Algorithm is the only JWS algorithm that the tokens use: EdDSA with
+// Ed25519 keys. Verify refuses every other algorithm, also "none".
+const Algorithm = "EdDSA"
+
+// Token type values of the JWS header.
+const (
+	TypeAccess = "JWT"
+)
+
+// Production values.
+const (
+	// DefaultLoginURL is the origin of the login service.
+	DefaultLoginURL = "https://login.keyforge.cards"
+	// DefaultAudience is the audience of the access tokens: every site on
+	// keyforge.cards.
+	DefaultAudience = "keyforge.cards"
+	// CookieName is the name of the access token cookie.
+	CookieName = "kf_session"
+	// JWKSPath is the path of the public keys on the login service.
+	JWKSPath = "/.well-known/jwks.json"
+	// StepUp is how recent a sign-in must be for an admin page.
+	StepUp = 15 * time.Minute
+	// Leeway is the clock skew that Verify accepts.
+	Leeway = 30 * time.Second
+	// maxToken bounds the size of a token that Verify reads.
+	maxToken = 8 << 10
+)
+
+// The errors of Verify. A token that is expired but otherwise valid gives
+// ErrExpired together with its claims, so a site can send the browser
+// through the refresh endpoint.
+var (
+	ErrInvalid = errors.New("invalid token")
+	ErrExpired = errors.New("expired token")
+	ErrNoKey   = errors.New("unknown signing key")
+)
+
+// Header is the JWS header of a token.
+type Header struct {
+	Alg string `json:"alg"`
+	Kid string `json:"kid"`
+	Typ string `json:"typ,omitempty"`
+}
+
+// Claims is the payload of an access token.
+type Claims struct {
+	Issuer   string `json:"iss"`
+	Audience string `json:"aud"`
+	// Subject is the user ID.
+	Subject string `json:"sub"`
+	// Session is the session ID on the login service.
+	Session  string `json:"sid"`
+	IssuedAt int64  `json:"iat"`
+	Expires  int64  `json:"exp"`
+	// AuthTime is the time of the last interactive sign-in of the session.
+	// The admin step-up check reads it.
+	AuthTime int64 `json:"auth_time"`
+	// Name is the display name of the user.
+	Name   string  `json:"name,omitempty"`
+	Avatar *Avatar `json:"av,omitempty"`
+	// Admin is true for a user in the admin allowlist of the login service.
+	Admin bool `json:"adm,omitempty"`
+}
+
+// KeySource gives the public key of a key ID.
+type KeySource interface {
+	Key(ctx context.Context, kid string) (ed25519.PublicKey, error)
+}
+
+// Verifier checks access tokens.
+type Verifier struct {
+	Keys     KeySource
+	Issuer   string
+	Audience string
+	Now      func() time.Time
+}
+
+var enc = base64.RawURLEncoding
+
+// Verify checks the signature, the issuer, the audience and the times of a
+// token. It returns the claims and ErrExpired for a token that is valid but
+// expired. Every other failure is ErrInvalid or ErrNoKey.
+func (v *Verifier) Verify(ctx context.Context, raw string) (*Claims, error) {
+	if raw == "" || len(raw) > maxToken {
+		return nil, ErrInvalid
+	}
+
+	parts := strings.Split(raw, ".")
+	if len(parts) != 3 {
+		return nil, ErrInvalid
+	}
+
+	var h Header
+	if err := decodePart(parts[0], &h); err != nil {
+		return nil, ErrInvalid
+	}
+
+	if h.Alg != Algorithm || h.Kid == "" || (h.Typ != "" && h.Typ != TypeAccess) {
+		return nil, ErrInvalid
+	}
+
+	sig, err := enc.DecodeString(parts[2])
+	if err != nil || len(sig) != ed25519.SignatureSize {
+		return nil, ErrInvalid
+	}
+
+	key, err := v.Keys.Key(ctx, h.Kid)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrNoKey, err)
+	}
+
+	if !ed25519.Verify(key, []byte(parts[0]+"."+parts[1]), sig) {
+		return nil, ErrInvalid
+	}
+
+	var c Claims
+	if err := decodePart(parts[1], &c); err != nil {
+		return nil, ErrInvalid
+	}
+
+	return &c, v.checkClaims(&c)
+}
+
+func (v *Verifier) checkClaims(c *Claims) error {
+	if c.Issuer != v.Issuer || c.Audience != v.Audience || c.Subject == "" || c.Session == "" {
+		return ErrInvalid
+	}
+
+	now := time.Now
+	if v.Now != nil {
+		now = v.Now
+	}
+
+	t := now()
+	if c.IssuedAt == 0 || time.Unix(c.IssuedAt, 0).After(t.Add(Leeway)) {
+		return ErrInvalid
+	}
+
+	if c.Expires == 0 || t.After(time.Unix(c.Expires, 0).Add(Leeway)) {
+		return ErrExpired
+	}
+
+	return nil
+}
+
+func decodePart(part string, v any) error {
+	b, err := enc.DecodeString(part)
+	if err != nil {
+		return err
+	}
+
+	return json.Unmarshal(b, v)
+}
+
+// Sign makes a token. The login service uses it; a site never signs.
+func Sign(key ed25519.PrivateKey, kid string, c *Claims) (string, error) {
+	h, err := json.Marshal(Header{Alg: Algorithm, Kid: kid, Typ: TypeAccess})
+	if err != nil {
+		return "", err
+	}
+
+	p, err := json.Marshal(c)
+	if err != nil {
+		return "", err
+	}
+
+	input := enc.EncodeToString(h) + "." + enc.EncodeToString(p)
+	sig := ed25519.Sign(key, []byte(input))
+
+	return input + "." + enc.EncodeToString(sig), nil
+}

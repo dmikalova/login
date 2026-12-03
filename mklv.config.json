@@ -1,10 +1,9 @@
 {
-  "name": "login",
-  "entrypoint": "src/main.ts",
-  "runtime": {
-    "port": 8000,
-    "healthCheckPath": "/health"
-  },
   "$schema": "https://raw.githubusercontent.com/dmikalova/project-standards/main/schema/mklv.config.schema.json",
-  "kind": "cloudrun"
+  "name": "login",
+  "entrypoint": "cmd/login/main.go",
+  "kind": "cloudrun",
+  "ignore": {
+    "git": ["/bin/", "/build/", "coverage.*", "/login"]
+  }
 }

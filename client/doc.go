@@ -1,0 +1,41 @@
+// Package client lets a keyforge.cards site use the accounts of
+// login.keyforge.cards. It uses only the Go standard library.
+//
+// The login service signs a short access token (15 minutes, EdDSA) and puts
+// it in the kf_session cookie on .keyforge.cards. A site checks the token
+// offline against the public keys of the login service (its JWKS). The keys
+// are cached, and a token with a new key ID fetches the keys again.
+//
+// # Adopt it on a site
+//
+// 1. Make one Client at start:
+//
+//	auth := client.New(client.Config{})
+//
+// 2. Put the routes behind the middleware. It adds the user to the request
+// context. A page navigation with an expired token goes through the refresh
+// endpoint of the login service and comes back.
+//
+//	h := auth.Middleware(mux)
+//
+// 3. Put the state-changing routes (POST, PUT, PATCH and DELETE, which
+// includes the Datastar POSTs) behind the cross-origin check:
+//
+//	h = client.CrossOrigin(client.OriginPolicy{Origins: []string{"https://chains.keyforge.cards"}})(h)
+//
+// 4. Read the user in a handler:
+//
+//	if u := client.UserFrom(r.Context()); u != nil { ... }
+//
+// 5. Link to the sign-in page with auth.SignInURL(pageURL) and to sign-out
+// with auth.SignOutURL(pageURL).
+//
+// 6. Put the admin pages behind auth.RequireAdmin. It needs a sign-in in the
+// last 15 minutes (step-up), and sends the admin to sign in again if not.
+//
+// 7. Serve the deployed version for the status panel of the admin hub:
+//
+//	mux.Handle("GET /version", client.VersionHandler(version))
+//
+// See the README of the login repository for the full guide.
+package client
