@@ -1,56 +1,191 @@
-# Login
+# login
 
-Centralized authentication service for mklv.tech apps using Supabase Auth.
+The accounts of keyforge.cards at
+[login.keyforge.cards](https://login.keyforge.cards), and the admin hub at
+[admin.keyforge.cards](https://admin.keyforge.cards). A Go service on Cloud
+Run.
 
-## Development
+- Sign in with Google, Discord, or an email link (Amazon SES).
+- One account for every keyforge.cards site. A site checks the access token
+  offline with the [`client`](client) package.
+- Account page: name, card art avatar, sign-in methods, data export, sign
+  out, sign out everywhere, and account delete.
+- No third-party script, no consent banner. Accounts are for people 13 and
+  over.
 
-### Prerequisites
+The design and the reasons are in
+[docs/adr/0001](docs/adr/0001-go-login-with-own-sessions.md). The setup steps
+that need a person are in [docs/setup.md](docs/setup.md).
 
-- [Deno](https://deno.com/) (version in `.deno-version`)
-- [Atlas CLI](https://atlasgo.io/getting-started) for database schema management
-- Docker (for Atlas dev container)
+## Routes
 
-### Atlas Installation
+login.keyforge.cards:
 
-```bash
-# macOS
-brew install ariga/tap/atlas
+| Route                        | Purpose                                              |
+| ---------------------------- | ---------------------------------------------------- |
+| `GET /?return=&reauth=1`     | Sign-in page                                         |
+| `POST /start/{provider}`     | Start a Google or Discord sign-in (or a link)        |
+| `GET /callback/{provider}`   | The provider comes back here                         |
+| `GET /pow/challenge`         | The proof-of-work challenge of the email form        |
+| `POST /email`                | Send a sign-in link                                  |
+| `GET /email/verify?t=`       | The page of the link (it does not use the token)     |
+| `POST /email/verify`         | Use the link                                         |
+| `POST /email/confirm`        | Confirm a link that opened in another browser        |
+| `GET /refresh?return=`       | New access token, then back to the site              |
+| `POST /refresh`              | New access token for a script (CORS, 204 or 401)     |
+| `GET /logout?return=`        | Sign-out page; `POST /logout` signs out              |
+| `POST /logout-all`           | Sign out everywhere                                  |
+| `GET /account`               | Account page; `POST /account/*` changes it           |
+| `GET /account/export`        | All the account data as JSON                         |
+| `GET /privacy`               | The privacy text                                     |
+| `GET /.well-known/jwks.json` | The public keys of the access tokens                 |
+| `/api/*`                     | The JSON account API (see `internal/server/api.go`)  |
+| `GET /health`                | Liveness                                             |
+| `GET /version`               | The deployed revision                                |
 
-# Or via curl
-curl -sSf https://atlasgo.sh | sh
+admin.keyforge.cards: overview (accounts, sign-ins per provider per day, the
+site status panel), user lookup with export and delete, and the audit log.
+The feedback inbox and the theme gallery are placeholders.
+
+## Use login on a site
+
+A site needs no database and no secret. It needs the `client` package.
+
+1. Add the module:
+
+   ```sh
+   go get github.com/dmikalova/login@latest
+   ```
+
+2. Make one client at start, and wrap the routes:
+
+   ```go
+   auth := client.New(client.Config{})
+   origins := client.OriginPolicy{Origins: []string{"https://chains.keyforge.cards"}}
+   handler := client.CrossOrigin(origins)(auth.Middleware(mux))
+   ```
+
+   - `Middleware` reads the `kf_session` cookie and checks the token against
+     the cached JWKS. A page navigation with an expired token goes through
+     `login.keyforge.cards/refresh` and comes back. Other requests continue
+     as anonymous, and `client.StateFrom(ctx)` gives `client.Expired`.
+   - `CrossOrigin` refuses a POST, PUT, PATCH or DELETE from another origin.
+     Put it on every site, also for the Datastar POSTs.
+
+3. Read the user in a handler:
+
+   ```go
+   if u := client.UserFrom(r.Context()); u != nil {
+       // u.ID, u.Name, u.AvatarCardID(), u.Avatar.ImageURL(), u.Admin
+   }
+   ```
+
+4. Link to the account pages: `auth.SignInURL(pageURL)`,
+   `auth.SignOutURL(pageURL)` and `auth.AccountURL()`. The page URL must be
+   on the allowlist of return hosts (`internal/config`).
+
+5. Show the avatar as a round crop of the card image:
+
+   ```html
+   <span class="avatar"><img src="{u.Avatar.ImageURL()}" style="{u.Avatar.ImageStyle()}" alt=""/></span>
+   ```
+
+   ```css
+   .avatar { display: inline-block; width: 2rem; aspect-ratio: 1; border-radius: 50%; overflow: hidden; }
+   .avatar img { display: block; max-width: none; height: auto; }
+   ```
+
+6. Protect the site's admin pages:
+
+   ```go
+   mux.Handle("/admin/", auth.RequireAdmin(adminPages))
+   ```
+
+   `RequireAdmin` needs the admin flag and a sign-in in the last 15
+   minutes. It sends a stale admin to sign in again, and sets
+   `X-Robots-Tag: noindex`.
+
+7. Show the deployed version in the status panel of the hub:
+
+   ```go
+   mux.Handle("GET /version", client.VersionHandler(version))
+   ```
+
+8. Add the cookies to the privacy section of the site: `kf_session` (the
+   sign-in, up to one year, renewed on each visit).
+
+### The Account dialog of the shared header
+
+The header of mklv-ui can show a person icon and an Account dialog. The
+dialog calls the JSON API of the login service with
+`fetch(url, {credentials: "include"})`:
+
+- `GET /api/me` gives the name, the avatar (with `image` and `style`), the
+  sign-in methods, the methods to add, and the URLs.
+- `PATCH /api/me`, `PUT /api/me/avatar`, `GET /api/avatars?q=`,
+  `DELETE /api/identities/{id}`, `POST /api/logout`, `POST /api/logout-all`,
+  `GET /api/export` and `DELETE /api/me` do the rest.
+- A 401 with `{"error": "expired"}` means: `POST /refresh` with credentials,
+  then call again.
+
+## Configuration
+
+Cloud Run mounts the secrets as JSON at `/secrets/config.json`. A provider
+without its keys is off: its button does not show, and the log has a warning.
+
+| Key                                            | Use                                          |
+| ---------------------------------------------- | -------------------------------------------- |
+| `DATABASE_URL_TRANSACTION`                     | The app (transaction pooler). Required.      |
+| `DATABASE_URL_SESSION`                         | CI applies `db/schema.hcl` with it           |
+| `KEY_ENCRYPTION_KEY`                           | Seals the signing keys; needed for sign-in   |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`     | Google sign-in                               |
+| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`   | Discord sign-in                              |
+| `SES_ACCESS_KEY_ID`, `SES_SECRET_ACCESS_KEY`   | Email sign-in                                |
+| `ADMIN_USER_IDS`                               | The admins, comma-separated user IDs         |
+
+Environment: `BASE_URL`, `ADMIN_HOST`, `COOKIE_DOMAIN`, `RETURN_HOSTS`
+(extra exact hosts), `SES_REGION`, `MAIL_FROM`, `SES_CONFIGURATION_SET`,
+`DATASET_URL`, `PORT` and `DEV=true` (localhost return URLs, host-only
+cookies, the hub also at `/admin`).
+
+## Developing
+
+```sh
+mage ci:fix && mage ci:check # must print ALL GREEN
+mage templ                   # after editing a .templ file
 ```
 
-### Database Schema
+Run it against a local Postgres:
 
-The database schema is defined in `db/schema.hcl`. To view or apply changes:
-
-```bash
-# View what would change (fetches DATABASE_URL from Secret Manager)
-deno task db:diff
-
-# Apply schema changes
-deno task db:apply
-
-# Or provide DATABASE_URL explicitly
-DATABASE_URL="postgres://..." deno task db:diff
+```sh
+docker run -d --name kflogin-pg -e POSTGRES_PASSWORD=login -e POSTGRES_DB=login \
+  -p 127.0.0.1:55434:5432 postgres:17-alpine
+docker exec kflogin-pg psql -U postgres -d login -c 'CREATE SCHEMA login'
+atlas schema apply --url 'postgres://postgres:login@127.0.0.1:55434/login?sslmode=disable' \
+  --to file://db/schema.hcl --dev-url docker://postgres/15/dev --schema login --auto-approve
 ```
 
-The wrapper script uses `--schema login` to limit Atlas to the app's schema,
-avoiding conflicts with Supabase system tables.
+Write `tmp/config.json` with `DATABASE_URL_TRANSACTION` and a
+`KEY_ENCRYPTION_KEY` of 32 or more characters, then:
 
-### Running Locally
-
-```bash
-# Fetch secrets (requires gcloud auth)
-eval $(deno task secrets)
-
-# Run with hot reload
-deno task dev
+```sh
+DEV=true BASE_URL=http://localhost:8080 go run ./cmd/login -secrets tmp/config.json
 ```
 
-### Testing
+The store tests also run against Postgres when `LOGIN_TEST_DATABASE_URL` is
+set to that database.
 
-```bash
-deno task test       # Unit tests
-deno task test:all   # All tests
+## Database
+
+The schema is `login` in the Supabase `mklv` database. CI applies
+`db/schema.hcl` with Atlas before each deploy, and refuses a drop. Apply a
+drop by hand with the session URL, then push:
+
+```sh
+atlas schema apply --url "$DATABASE_URL_SESSION" --to file://db/schema.hcl \
+  --dev-url docker://postgres/15/dev --schema login
 ```
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

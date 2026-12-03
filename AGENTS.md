@@ -1,0 +1,54 @@
+# login
+
+Conventions for this repository. The design is in
+`docs/adr/0001-go-login-with-own-sessions.md`.
+
+## Validation
+
+Each commit must build and pass `go build ./... && go test ./...`. Run
+`mage ci:fix && mage ci:check` before calling work done. It must print
+`ALL GREEN`. The check fails when a `.templ` file changed without
+`mage templ`.
+
+Load a changed page in headless Chrome before you push. Look for console
+errors and Content Security Policy errors.
+
+## Package layout
+
+| Path              | Role                                                         |
+| ----------------- | ------------------------------------------------------------ |
+| `client`          | The package that the sites import. Standard library only.    |
+| `cmd/login`       | The Cloud Run entrypoint                                     |
+| `internal/config` | Reading `/secrets/config.json` and the environment           |
+| `internal/store`  | The Store interface, Postgres, and Memory for tests          |
+| `internal/seal`   | The keys derived from the KEK: seal, open, MAC, token hash   |
+| `internal/keys`   | The signing keys: rotation, JWKS, signing                    |
+| `internal/auth`   | The account rules: sign-in, merge, link, sessions, email     |
+| `internal/oauth`  | Google (OIDC) and Discord (OAuth 2)                          |
+| `internal/pow`    | The proof-of-work challenge of the email form                |
+| `internal/mail`   | Amazon SES                                                   |
+| `internal/avatar` | The card art avatars and the crop rule                       |
+| `internal/server` | The routes of login.keyforge.cards and admin.keyforge.cards  |
+| `internal/web`    | templ pages and the embedded static files                    |
+| `db/schema.hcl`   | The Atlas schema that CI applies                             |
+
+## Rules
+
+- **Keep `client` on the standard library.** Every site imports it.
+- **Store no raw token.** Store the SHA-256 hash of a refresh token, an
+  email token and a used challenge.
+- **No secret in a log, an error or a URL.** The email link is the one
+  token in a URL; its page does not use it on GET.
+- **No signature-skipping fallback.** A token that fails a check is not
+  valid.
+- **A provider without its secrets is off, not an error.** The service must
+  start with any provider missing.
+- **Every admin action that reads or changes user data writes the audit
+  log.**
+- **Exact return hosts only.** Add a host to `config.DefaultReturnHosts`; do
+  not add a wildcard.
+- **No third-party resource on a page.** The Content Security Policy in
+  `internal/server/server.go` enforces it.
+- **Commit the generated templ code.**
+- A change to the cookies, the stored data or the token claims changes the
+  privacy page, the ADR and the README in the same commit.
