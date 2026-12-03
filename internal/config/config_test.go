@@ -1,0 +1,84 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func write(t *testing.T, body string) string {
+	t.Helper()
+
+	p := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	return p
+}
+
+func TestLoadMinimal(t *testing.T) {
+	// The secrets of the old Deno service: the new service must start.
+	cfg, err := Load(
+		write(
+			t,
+			`{"DATABASE_URL_TRANSACTION":"postgres://x","GOOGLE_CLIENT_ID":"id","SUPABASE_URL":"https://x"}`,
+		),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if cfg.SignInReady() || cfg.GoogleReady() || cfg.DiscordReady() || cfg.EmailReady() {
+		t.Fatal("a provider is on without its secrets")
+	}
+
+	if len(cfg.Missing()) != 5 || cfg.BaseURL != DefaultBaseURL ||
+		cfg.CookieDomain != "keyforge.cards" {
+		t.Fatalf("cfg %+v", cfg)
+	}
+}
+
+func TestLoadFull(t *testing.T) {
+	kek := strings.Repeat("k", 40)
+	cfg, err := Load(
+		write(t, `{"DATABASE_URL_TRANSACTION":"postgres://x","KEY_ENCRYPTION_KEY":"`+kek+`",
+		"GOOGLE_CLIENT_ID":"g","GOOGLE_CLIENT_SECRET":"gs","DISCORD_CLIENT_ID":"d","DISCORD_CLIENT_SECRET":"ds",
+		"SES_ACCESS_KEY_ID":"a","SES_SECRET_ACCESS_KEY":"s","ADMIN_USER_IDS":"AAAA, bbbb"}`),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !cfg.GoogleReady() || !cfg.DiscordReady() || !cfg.EmailReady() || len(cfg.Missing()) != 0 {
+		t.Fatalf("cfg %+v", cfg)
+	}
+
+	if len(cfg.Admins) != 2 || cfg.Admins[0] != "aaaa" {
+		t.Fatalf("admins %v", cfg.Admins)
+	}
+}
+
+func TestLoadErrors(t *testing.T) {
+	if _, err := Load(write(t, `{}`)); err == nil {
+		t.Fatal("no database URL accepted")
+	}
+
+	if _, err := Load(write(t, `not json`)); err == nil {
+		t.Fatal("bad JSON accepted")
+	}
+
+	t.Setenv("BASE_URL", "http://login.keyforge.cards")
+
+	if _, err := Load(write(t, `{"DATABASE_URL_TRANSACTION":"x"}`)); err == nil {
+		t.Fatal("http base URL accepted outside dev")
+	}
+
+	t.Setenv("DEV", "true")
+
+	cfg, err := Load(write(t, `{"DATABASE_URL_TRANSACTION":"x"}`))
+	if err != nil || cfg.CookieDomain != "" {
+		t.Fatalf("dev: %v %+v", err, cfg)
+	}
+}
