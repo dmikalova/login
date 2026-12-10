@@ -9,27 +9,11 @@ import (
 // the menu and the dialogs. The content is in the middle of the screen. No
 // page loads a third-party resource.
 templ page(title string, me *Me) {
-	@layout.Shell(Site, layout.Page{Title: title, NoIndex: true, Account: person(me)}) {
+	@layout.Shell(Site, layout.Page{Title: title, NoIndex: true}) {
 		<main id="main" class="center">
 			{ children... }
 		</main>
 	}
-}
-
-// person returns the avatar link of the header, or nil without a user.
-func person(me *Me) templ.Component {
-	if me == nil {
-		return nil
-	}
-
-	return personLink(me)
-}
-
-templ personLink(me *Me) {
-	<a class="person" href="/account" title="Your account">
-		@avatar(me.Avatar, "sm")
-		<span class="person-name">{ me.Name }</span>
-	</a>
 }
 
 // aboutText is the first part of the About dialog.
