@@ -45,7 +45,7 @@
             }),
           );
           button.disabled = false;
-          if (status) status.textContent = "Ready.";
+          if (status) status.textContent = "";
         })
         .catch(() => {
           started = null;

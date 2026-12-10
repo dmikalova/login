@@ -1,69 +1,43 @@
 package web
 
-import "github.com/dmikalova/login/client"
+import (
+	"github.com/dmikalova/login/client"
+	"github.com/dmikalova/mklv-ui/layout"
+)
 
-// page is the HTML shell of every page. The theme script runs before the
-// first paint, so it is not deferred. No page loads a third-party resource.
+// page is the frame of every page: the keyforge-ui shell with the header,
+// the menu and the dialogs. The content is in the middle of the screen. No
+// page loads a third-party resource.
 templ page(title string, me *Me) {
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<meta name="viewport" content="width=device-width, initial-scale=1"/>
-			<meta name="robots" content="noindex, nofollow"/>
-			<meta name="referrer" content="no-referrer"/>
-			<title>{ title } · keyforge.cards</title>
-			<meta name="theme-color" content="#1a0f20"/>
-			<link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
-			<script src={ Asset("js/theme.js") }></script>
-			<link rel="stylesheet" href={ Asset("css/theme.css") }/>
-			<link rel="stylesheet" href={ Asset("css/app.css") }/>
-			<script defer src={ Asset("js/pow.js") }></script>
-		</head>
-		<body>
-			@header(me)
-			<main>
-				{ children... }
-			</main>
-			@footer()
-		</body>
-	</html>
+	@layout.Shell(Site, layout.Page{Title: title, NoIndex: true, Account: person(me)}) {
+		<main id="main" class="center">
+			{ children... }
+		</main>
+	}
 }
 
-templ header(me *Me) {
-	<header class="top">
-		<div class="brand">
-			<a class="home" href="https://keyforge.cards" title="keyforge.cards" aria-label="keyforge.cards">
-				<svg class="logo" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true" focusable="false">
-					<rect width="32" height="32" rx="7" style="fill: var(--primary-container)"></rect>
-					<path d="M10.58 17.43L4.87 11.72L11.72 11.72L11.72 4.87L17.43 10.58L17.43 17.43L10.58 17.43M11.72 11.72L27.13 27.13M17.43 17.43L23.13 17.43M23.99 23.99L26.84 21.14" style="fill: none; stroke: var(--on-primary-container)" stroke-width="2.74" stroke-linecap="round" stroke-linejoin="round"></path>
-				</svg>
-			</a>
-			<a class="name" href="/">Account</a>
-		</div>
-		if me != nil {
-			<a class="person" href="/account" title="Your account">
-				@avatar(me.Avatar, "sm")
-				<span>{ me.Name }</span>
-			</a>
-		}
-	</header>
+// person returns the avatar link of the header, or nil without a user.
+func person(me *Me) templ.Component {
+	if me == nil {
+		return nil
+	}
+
+	return personLink(me)
 }
 
-templ footer() {
-	<footer class="site">
-		<p>
-			<a href="https://keyforge.cards">keyforge.cards</a>
-			<span>·</span>
-			<a href={ templ.SafeURL(PrivacyURL) }>Privacy</a>
-			<span>·</span>
-			<a href={ templ.SafeURL(TermsURL) }>Terms</a>
-			<span>·</span>
-			<a href="https://github.com/dmikalova/login">Source</a>
-			<label class="theme-picker">Theme <select data-theme-picker aria-label="Theme"></select></label>
-		</p>
-		<p class="fine">Unofficial fan site. KeyForge, its card text and its card images are the property of Ghost Galaxy.</p>
-	</footer>
+templ personLink(me *Me) {
+	<a class="person" href="/account" title="Your account">
+		@avatar(me.Avatar, "sm")
+		<span class="person-name">{ me.Name }</span>
+	</a>
+}
+
+// aboutText is the first part of the About dialog.
+templ aboutText() {
+	<p>
+		One sign-in for the keyforge.cards sites. The sites get your user ID, your name and your
+		avatar card, not your email address.
+	</p>
 }
 
 // avatar is the round card art of a user, or a plain circle.
@@ -73,6 +47,28 @@ templ avatar(a *client.Avatar, size string) {
 			<img src={ a.ImageURL() } style={ templ.SafeCSS(a.ImageStyle()) } alt="" loading="lazy"/>
 		}
 	</span>
+}
+
+// providerIcon is the logo of a sign-in provider, or an email icon.
+templ providerIcon(id string) {
+	switch id {
+		case "google":
+			<svg class="pico" viewBox="0 0 48 48" width="20" height="20" aria-hidden="true" focusable="false">
+				<path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"></path>
+				<path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"></path>
+				<path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"></path>
+				<path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"></path>
+			</svg>
+		case "discord":
+			<svg class="pico" viewBox="0 0 127.14 96.36" width="22" height="20" aria-hidden="true" focusable="false">
+				<path fill="currentColor" d="M107.7 8.07A105.15 105.15 0 0 0 81.47 0a72.06 72.06 0 0 0-3.36 6.83 97.68 97.68 0 0 0-29.11 0A72.37 72.37 0 0 0 45.64 0a105.89 105.89 0 0 0-26.25 8.09C2.79 32.65-1.71 56.6.54 80.21a105.73 105.73 0 0 0 32.17 16.15 77.7 77.7 0 0 0 6.89-11.11 68.42 68.42 0 0 1-10.85-5.18c.91-.66 1.8-1.34 2.66-2a75.57 75.57 0 0 0 64.32 0c.87.71 1.76 1.39 2.66 2a68.68 68.68 0 0 1-10.87 5.19 77 77 0 0 0 6.89 11.1 105.25 105.25 0 0 0 32.19-16.14c2.64-27.38-4.51-51.11-18.9-72.15zM42.45 65.69C36.18 65.69 31 60 31 53s5-12.74 11.44-12.74S54 46 53.89 53s-5.05 12.69-11.44 12.69zm42.24 0C78.41 65.69 73.25 60 73.25 53s5-12.74 11.44-12.74S96.23 46 96.12 53s-5.04 12.69-11.43 12.69z"></path>
+			</svg>
+		default:
+			<svg class="pico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+				<rect x="3" y="5" width="18" height="14" rx="2"></rect>
+				<path d="m3 7 9 6 9-6"></path>
+			</svg>
+	}
 }
 
 // MessagePage shows a title and a message.

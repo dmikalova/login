@@ -20,8 +20,7 @@ templ SignInPage(v SignInView) {
 					<h1>Sign in again</h1>
 					<p>This page needs a recent sign-in. Sign in again to continue.</p>
 				} else {
-					<h1>Sign in to keyforge.cards</h1>
-					<p>One account for every keyforge.cards site.</p>
+					<h1>{ Title }</h1>
 				}
 				if v.Error != "" {
 					<p class="error" role="alert">{ v.Error }</p>
@@ -33,7 +32,10 @@ templ SignInPage(v SignInView) {
 					for _, p := range v.Providers {
 						<form method="post" action={ templ.SafeURL("/start/" + p.ID) }>
 							<input type="hidden" name="return" value={ v.Return }/>
-							<button type="submit" class={ "provider", p.ID }>Continue with { p.Label }</button>
+							<button type="submit" class={ "provider", p.ID }>
+								@providerIcon(p.ID)
+								<span>Continue with { p.Label }</span>
+							</button>
 						</form>
 					}
 				</div>
@@ -41,7 +43,7 @@ templ SignInPage(v SignInView) {
 					@emailForm("login", v.Return, "Email me a sign-in link")
 				}
 				<p class="fine">
-					Accounts are for people 13 and over. We keep only what the account needs.
+					Accounts are for people 13 and over.
 					See <a href={ templ.SafeURL(PrivacyURL) }>how we use your data</a> and the <a href={ templ.SafeURL(TermsURL) }>terms of use</a>.
 				</p>
 			}
@@ -58,8 +60,11 @@ templ emailForm(intent, ret, label string) {
 		<input type="hidden" name="pow" value=""/>
 		<label for={ "email-" + intent }>Email</label>
 		<input id={ "email-" + intent } type="email" name="email" required autocomplete="email" maxlength="254" inputmode="email"/>
-		<button type="submit" class="primary" disabled>{ label }</button>
-		<p class="fine pow-status" aria-live="polite">This form needs JavaScript for a short spam check. It sets no cookie.</p>
+		<button type="submit" class="primary" disabled>
+			@providerIcon("email")
+			<span>{ label }</span>
+		</button>
+		<p class="fine pow-status" aria-live="polite"></p>
 	</form>
 }
 

@@ -13,7 +13,8 @@ require (
 	github.com/aws/smithy-go v1.29.0
 	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/dmikalova/keyforge-data v1.62.1
-	github.com/dmikalova/mklv-ui v0.35.1
+	github.com/dmikalova/keyforge-ui v0.47.0
+	github.com/dmikalova/mklv-ui v0.38.0
 	github.com/dmikalova/project-standards v1.40.1
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/jackc/pgx/v5 v5.13.0
@@ -23,6 +24,7 @@ require (
 
 require (
 	github.com/BurntSushi/toml v1.6.0 // indirect
+	github.com/Nadim147c/material/v3 v3.1.2 // indirect
 	github.com/a-h/parse v0.0.42 // indirect
 	github.com/andybalholm/brotli v1.3.0 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/configsources v1.5.16 // indirect

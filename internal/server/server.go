@@ -179,7 +179,7 @@ func (s *Server) loginRoutes() http.Handler {
 // common adds the routes that both hosts serve.
 func (s *Server) common(mux *http.ServeMux) {
 	mux.Handle("GET /static/", web.Files.Handler())
-	mux.Handle("GET /favicon.svg", web.Files.File("img/favicon.svg"))
+	mux.Handle("GET /favicon.svg", web.Files.File(web.Site.Theme.DefaultFavicon()))
 	mux.Handle("GET /robots.txt", robots.Handler(robots.Policy(robots.App)))
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -202,12 +202,19 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 		formTargets = append(formTargets, "http://localhost:*", "http://127.0.0.1:*")
 	}
 
+	// The keyforge-ui shell puts the theme script and the first-paint style
+	// sheets in each page. Their hashes allow them, with no unsafe-inline.
+	scripts, styles, err := web.Site.InlineHashes()
+	if err != nil {
+		panic(err) // The head renders from fixed values.
+	}
+
 	csp := strings.Join([]string{
 		"default-src 'self'",
 		"img-src 'self' https://storage.googleapis.com",
-		"style-src 'self'",
+		strings.Join(append([]string{"style-src 'self'"}, styles...), " "),
 		"style-src-attr 'unsafe-inline'",
-		"script-src 'self'",
+		strings.Join(append([]string{"script-src 'self'"}, scripts...), " "),
 		"connect-src 'self'",
 		"font-src 'self' https://storage.googleapis.com",
 		"form-action " + strings.Join(formTargets, " "),
