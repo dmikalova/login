@@ -43,8 +43,9 @@ login.keyforge.cards:
 | `GET /version`               | The deployed revision                                |
 
 admin.keyforge.cards: overview (accounts, sign-ins per provider per day, the
-site status panel), user lookup with export and delete, and the audit log.
-The feedback inbox and the theme gallery are placeholders.
+site status panel), user lookup with export and delete, the audit log, the
+link previews and tiles of each site, and the house themes in dark and light.
+Each site keeps its own feedback on its own `/admin` pages.
 
 ## Use login on a site
 

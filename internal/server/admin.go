@@ -27,6 +27,8 @@ func (s *Server) adminRoutes() http.Handler {
 	pages.HandleFunc("POST /users/{id}/export", s.adminExport)
 	pages.HandleFunc("POST /users/{id}/delete", s.adminDelete)
 	pages.HandleFunc("GET /audit", s.adminAudit)
+	pages.HandleFunc("GET /previews", s.adminStatic("previews"))
+	pages.HandleFunc("GET /themes", s.adminStatic("themes"))
 
 	guarded := s.client.Middleware(s.client.RequireAdmin(s.adminCheck(pages)))
 	guarded = client.CrossOrigin(
@@ -313,4 +315,12 @@ func (s *Server) adminAudit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.render(w, r, http.StatusOK, web.AdminPage(v))
+}
+
+// adminStatic serves a hub page that shows only build-time data: the
+// previews and the themes of keyforge-ui.
+func (s *Server) adminStatic(section string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		s.render(w, r, http.StatusOK, web.AdminPage(s.adminView(r, section)))
+	}
 }

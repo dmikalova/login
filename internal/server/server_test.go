@@ -691,6 +691,17 @@ func TestAdminHub(t *testing.T) {
 		t.Fatalf("admin: %d %s", w.Code, w.Body.String())
 	}
 
+	// The previews and the themes of keyforge-ui.
+	for path, want := range map[string]string{
+		"/previews": `alt="The link preview of Cards"`,
+		"/themes":   `class="panel theme-card"`,
+	} {
+		if w := adminRequest(b, path, http.MethodGet, nil); w.Code != http.StatusOK ||
+			!bytes.Contains(w.Body.Bytes(), []byte(want)) {
+			t.Fatalf("%s: %d", path, w.Code)
+		}
+	}
+
 	// Lookup and export write the audit log.
 	adminRequest(b, "/users?q=ada@example.com", http.MethodGet, nil)
 

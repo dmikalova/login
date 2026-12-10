@@ -27,7 +27,6 @@
 
     const run = () => {
       if (started) return started;
-      if (status) status.textContent = "Checking that you are not a bot…";
       started = fetch(form.dataset.pow, { credentials: "same-origin", cache: "no-store" })
         .then((r) => {
           if (!r.ok) throw new Error(String(r.status));
@@ -46,6 +45,12 @@
           );
           button.disabled = false;
           if (status) status.textContent = "";
+          // An answer is good for 10 minutes (pow.Lifetime). Get a new one
+          // before then, for a page that stays open.
+          setTimeout(() => {
+            started = null;
+            run();
+          }, 9 * 60 * 1000);
         })
         .catch(() => {
           started = null;
@@ -54,8 +59,10 @@
       return started;
     };
 
-    email.addEventListener("focus", run, { once: true });
-    email.addEventListener("input", run, { once: true });
+    // Start at once, so the check is done before the person needs the
+    // button. A failed check starts again when the person types.
+    run();
+    email.addEventListener("input", run);
   }
 
   document.querySelectorAll("form[data-pow]").forEach(setup);

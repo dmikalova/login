@@ -12,8 +12,8 @@ templ AdminPage(v AdminView) {
 			@adminLink(v, "", "Overview")
 			@adminLink(v, "users", "Users")
 			@adminLink(v, "audit", "Audit log")
-			<span class="placeholder" title="Later: each site's feedback in one inbox">Feedback inbox (later)</span>
-			<span class="placeholder" title="Later: mklv-ui preview and theme galleries">Theme gallery (later)</span>
+			@adminLink(v, "previews", "Previews")
+			@adminLink(v, "themes", "Themes")
 		</nav>
 		if v.Notice != "" {
 			<p class="notice panel" role="status">{ v.Notice }</p>
@@ -26,6 +26,10 @@ templ AdminPage(v AdminView) {
 				@adminUsers(v)
 			case "audit":
 				@adminAudit(v)
+			case "previews":
+				@adminPreviews()
+			case "themes":
+				@adminThemes()
 			default:
 				@adminOverview(v)
 		}
@@ -145,4 +149,55 @@ templ adminAudit(v AdminView) {
 			</tbody>
 		</table>
 	</section>
+}
+
+// adminPreviews shows the link preview and the landing page tile of each
+// site, as keyforge-ui embeds them. Run `mage previews` in keyforge-ui to
+// make them again.
+templ adminPreviews() {
+	<section class="panel">
+		<h1>Previews</h1>
+		<p class="muted">The link preview (1200 × 630) and the landing page tile (600 × 600) of each site, from keyforge-ui.</p>
+	</section>
+	for _, p := range previewRows() {
+		<section class="panel preview-row">
+			<h2><a href={ templ.SafeURL(p.URL) }>{ p.Name }</a></h2>
+			<div class="preview-pair">
+				<img class="og" src={ p.Preview } width="1200" height="630" alt={ "The link preview of " + p.Name } loading="lazy"/>
+				<img class="tile" src={ p.Tile } width="600" height="600" alt={ "The tile of " + p.Name } loading="lazy"/>
+			</div>
+		</section>
+	}
+}
+
+// adminThemes shows every house theme in dark and light: a sample card in
+// the theme colors, the favicon, the main roles and the contrast level that
+// passed the checks.
+templ adminThemes() {
+	<section class="panel">
+		<h1>Themes</h1>
+		<p class="muted">Each house theme of keyforge-ui, in dark and light. Contrast is the Material contrast level that passed the checks.</p>
+	</section>
+	<div class="theme-grid">
+		for _, t := range themeRows() {
+			<section class="panel theme-card">
+				<div class="theme-sample" style={ templ.SafeCSS("background:" + t.Color("surface-container-high") + ";color:" + t.Color("on-surface")) }>
+					<img src={ t.Favicon } width="32" height="32" alt=""/>
+					<div>
+						<strong style={ templ.SafeCSS("color:" + t.Color("primary")) }>{ t.Label }</strong>
+						<span class="theme-mode">{ t.Mode } · contrast { t.Contrast }</span>
+					</div>
+					<span class="theme-button" style={ templ.SafeCSS("background:" + t.Color("primary") + ";color:" + t.Color("on-primary")) }>Button</span>
+				</div>
+				<ul class="swatches">
+					for _, s := range t.Swatches {
+						<li title={ s.Role + " " + s.Color }>
+							<span class="chip" style={ templ.SafeCSS("background:" + s.Color) }></span>
+							<code>{ s.Role }</code>
+						</li>
+					}
+				</ul>
+			</section>
+		}
+	</div>
 }

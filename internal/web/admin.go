@@ -1,6 +1,12 @@
 package web
 
-import "time"
+import (
+	"strconv"
+	"time"
+
+	kfui "github.com/dmikalova/keyforge-ui"
+	"github.com/dmikalova/mklv-ui/theme"
+)
 
 // SiteStatus is the state of one site for the status panel.
 type SiteStatus struct {
@@ -58,4 +64,80 @@ type AdminView struct {
 	Users []AdminUser
 
 	Audit []AuditRow
+}
+
+// PreviewRow is one site on the Previews page: its link preview and its
+// square tile on the landing page.
+type PreviewRow struct {
+	Name    string
+	URL     string
+	Preview string
+	Tile    string
+}
+
+// previewRows lists the previews of every site, from keyforge-ui.
+func previewRows() []PreviewRow {
+	rows := make([]PreviewRow, 0, len(kfui.Apps))
+	for _, a := range kfui.Apps {
+		rows = append(rows, PreviewRow{
+			Name:    a.Name,
+			URL:     a.URL(),
+			Preview: Asset(a.PreviewFile()),
+			Tile:    Asset(a.TileFile()),
+		})
+	}
+
+	return rows
+}
+
+// Swatch is one color role of a theme.
+type Swatch struct {
+	Role  string
+	Color string
+}
+
+// ThemeRow is one theme in one mode on the Themes page.
+type ThemeRow struct {
+	Name     string
+	Label    string
+	Mode     string
+	Contrast string
+	Favicon  string
+	Colors   map[theme.Role]string
+	Swatches []Swatch
+}
+
+// Color returns the color of a role.
+func (t ThemeRow) Color(r theme.Role) string { return t.Colors[r] }
+
+// swatchRoles are the roles that the Themes page shows.
+var swatchRoles = []theme.Role{
+	theme.Primary, theme.PrimaryContainer, theme.Secondary,
+	theme.SecondaryContainer, theme.Tertiary, theme.Surface,
+	theme.SurfaceContainerHigh, theme.OnSurface, theme.Error,
+}
+
+// themeRows lists every house theme in each mode, from keyforge-ui.
+func themeRows() []ThemeRow {
+	b := Site.Theme
+	themes := b.Themes()
+	rows := make([]ThemeRow, 0, len(themes))
+
+	for _, t := range themes {
+		row := ThemeRow{
+			Name:     t.Name,
+			Label:    t.Label,
+			Mode:     string(t.Mode),
+			Contrast: strconv.FormatFloat(t.Contrast, 'f', 2, 64),
+			Favicon:  Asset(b.Favicon(t.Name, t.Mode)),
+			Colors:   t.Colors,
+		}
+		for _, r := range swatchRoles {
+			row.Swatches = append(row.Swatches, Swatch{Role: string(r), Color: t.Colors[r]})
+		}
+
+		rows = append(rows, row)
+	}
+
+	return rows
 }
