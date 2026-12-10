@@ -10,6 +10,7 @@ templ AdminPage(v AdminView) {
 	@page("Admin", v.Me) {
 		<nav class="panel admin-nav" aria-label="Admin">
 			@adminLink(v, "", "Overview")
+			@adminLink(v, "traffic", "Traffic")
 			@adminLink(v, "users", "Users")
 			@adminLink(v, "audit", "Audit log")
 			@adminLink(v, "previews", "Previews")
@@ -22,6 +23,8 @@ templ AdminPage(v AdminView) {
 			<p class="error panel" role="alert">{ v.Error }</p>
 		}
 		switch v.Section {
+			case "traffic":
+				@adminTraffic(v)
 			case "users":
 				@adminUsers(v)
 			case "audit":
@@ -93,6 +96,101 @@ templ adminOverview(v AdminView) {
 			</table>
 		}
 	</section>
+}
+
+// adminTraffic shows the page views of the sites (ADR 0002). A visitor key
+// changes each day, so the page counts visitors per day, not per period.
+templ adminTraffic(v AdminView) {
+	<section class="panel">
+		<h1>Traffic</h1>
+		<p class="muted">
+			Page views of the keyforge.cards sites in the last { strconv.Itoa(v.TrafficDays) } days (UTC).
+			A visitor is a signed-in account, or else an IP address and browser type, for one day.
+			Bots, browsers without JavaScript and admins do not count.
+		</p>
+	</section>
+	if len(v.Traffic.Days) == 0 {
+		<section class="panel"><p class="muted">No page views yet.</p></section>
+	} else {
+		<section class="panel">
+			<h2>Days</h2>
+			<table>
+				<thead>
+					<tr>
+						<th>Day</th>
+						<th class="num">Visitors</th>
+						<th></th>
+						<th class="num">Signed in</th>
+						<th class="num">Page views</th>
+						<th class="num" title="The mean number of different pages of a visitor">Pages per visitor</th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, d := range v.Traffic.Days {
+						<tr>
+							<td>{ d.Day.Format("Mon 2006-01-02") }</td>
+							<td class="num">{ strconv.Itoa(d.Visitors) }</td>
+							<td class="bar"><span style={ templ.SafeCSS(v.barStyle(d.Visitors)) }></span></td>
+							<td class="num">{ strconv.Itoa(d.SignedIn) }</td>
+							<td class="num">{ strconv.Itoa(d.Views) }</td>
+							<td class="num">{ one(d.Pages) }</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</section>
+		<section class="panel">
+			<h2>Sites</h2>
+			<table>
+				<thead>
+					<tr>
+						<th>Site</th>
+						<th class="num" title="The visitors of each day, added up">Visitor days</th>
+						<th class="num">Visitors per day</th>
+						<th class="num">Page views</th>
+						<th class="num">Pages per visitor</th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, s := range v.Traffic.Sites {
+						<tr>
+							<td><a href={ templ.SafeURL("https://" + s.Site + "/") }>{ s.Site }</a></td>
+							<td class="num">{ strconv.Itoa(s.VisitorDays) }</td>
+							<td class="num">{ one(s.PerDay) }</td>
+							<td class="num">{ strconv.Itoa(s.Views) }</td>
+							<td class="num">{ one(s.Pages) }</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</section>
+		<section class="panel">
+			<h2>Different pages per visitor and day</h2>
+			<table>
+				<thead><tr><th>Pages</th><th class="num">Visitor days</th></tr></thead>
+				<tbody>
+					for _, b := range v.Traffic.Depth {
+						<tr><td>{ b.Label }</td><td class="num">{ strconv.Itoa(b.Count) }</td></tr>
+					}
+				</tbody>
+			</table>
+		</section>
+		<section class="panel">
+			<h2>Top pages</h2>
+			<table>
+				<thead><tr><th>Page</th><th class="num">Visitor days</th><th class="num">Page views</th></tr></thead>
+				<tbody>
+					for _, p := range v.Traffic.Pages {
+						<tr>
+							<td><a href={ templ.SafeURL("https://" + p.Site + p.Path) }>{ p.Site + p.Path }</a></td>
+							<td class="num">{ strconv.Itoa(p.VisitorDays) }</td>
+							<td class="num">{ strconv.Itoa(p.Views) }</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</section>
+	}
 }
 
 templ adminUsers(v AdminView) {

@@ -375,3 +375,62 @@ table "daily_counts" {
     columns = [column.day, column.provider, column.kind]
   }
 }
+
+# The salt of the page view counter for one UTC day. The counter makes the
+# visitor key of a page view with this salt. Cleanup deletes the salt after
+# its day, so nobody can make a stored key again from an IP address or a
+# user ID (ADR 0002).
+table "visit_salts" {
+  schema = schema.login
+
+  column "day" {
+    type = date
+    null = false
+  }
+  column "salt" {
+    type = bytea
+    null = false
+  }
+
+  primary_key {
+    columns = [column.day]
+  }
+}
+
+# The page views of one visitor on one page of one site on one UTC day. The
+# visitor is a keyed hash with the salt of the day. The row holds no IP
+# address, no user ID and no browser type (ADR 0002).
+table "page_views" {
+  schema = schema.login
+
+  column "day" {
+    type = date
+    null = false
+  }
+  column "visitor" {
+    type = bytea
+    null = false
+  }
+  column "site" {
+    type = text
+    null = false
+  }
+  column "path" {
+    type = text
+    null = false
+  }
+  column "views" {
+    type    = integer
+    null    = false
+    default = 0
+  }
+  column "signed_in" {
+    type    = boolean
+    null    = false
+    default = false
+  }
+
+  primary_key {
+    columns = [column.day, column.visitor, column.site, column.path]
+  }
+}

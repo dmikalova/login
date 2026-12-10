@@ -38,13 +38,15 @@ login.keyforge.cards:
 | `GET /account`               | Account page; `POST /account/*` changes it           |
 | `GET /account/export`        | All the account data as JSON                         |
 | `GET /.well-known/jwks.json` | The public keys of the access tokens                 |
+| `POST /api/view`             | Count a page view of a site (ADR 0002)               |
 | `/api/*`                     | The JSON account API (see `internal/server/api.go`)  |
 | `GET /health`                | Liveness                                             |
 | `GET /version`               | The deployed revision                                |
 
 admin.keyforge.cards: overview (accounts, sign-ins per provider per day, the
-site status panel), user lookup with export and delete, the audit log, the
-link previews and tiles of each site, and the house themes in dark and light.
+site status panel), the page view counts of the sites (Traffic, ADR 0002),
+user lookup with export and delete, the audit log, the link previews and
+tiles of each site, and the house themes in dark and light.
 Each site keeps its own feedback on its own `/admin` pages.
 
 ## Use login on a site

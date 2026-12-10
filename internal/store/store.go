@@ -208,7 +208,19 @@ type Store interface {
 	CountEvent(ctx context.Context, day time.Time, provider, kind string) error
 	DailyCounts(ctx context.Context, since time.Time) ([]DailyCount, error)
 
-	// Cleanup deletes the expired tokens, challenges and sessions.
+	// VisitSalt returns the salt of the page view counter for the day. If
+	// the day has no salt yet, it stores fresh and returns it. So two
+	// instances get the same salt.
+	VisitSalt(ctx context.Context, day time.Time, fresh []byte) ([]byte, error)
+	// RecordView counts one page view of v. If fold is not nil, it first
+	// moves the rows of visitor fold on the same day to v.Visitor. So the
+	// views before a sign-in join the views after it.
+	RecordView(ctx context.Context, v PageView, fold []byte) error
+	// PageViews returns the rows from the day of since on.
+	PageViews(ctx context.Context, since time.Time) ([]PageView, error)
+
+	// Cleanup deletes the expired tokens, challenges and sessions, the
+	// salts of the past days, and the page views after PageViewRetention.
 	Cleanup(ctx context.Context, now time.Time) error
 }
 
@@ -237,4 +249,21 @@ const (
 	EmailTokenRetention = 24 * time.Hour
 	// SessionRetention keeps an ended session for reuse detection.
 	SessionRetention = 30 * 24 * time.Hour
+	// PageViewRetention keeps the page views for a comparison with the
+	// same month of the year before.
+	PageViewRetention = 400 * 24 * time.Hour
 )
+
+// PageView is the views of one visitor on one page of one site on one day.
+type PageView struct {
+	Day time.Time
+	// Visitor is the keyed hash of the visitor (package visits).
+	Visitor []byte
+	// Site is the host of the site, such as gallery.keyforge.cards.
+	Site string
+	// Path is the path of the page, without the query.
+	Path  string
+	Views int
+	// SignedIn is true when a view of the row came with a sign-in.
+	SignedIn bool
+}

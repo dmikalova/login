@@ -6,6 +6,8 @@ import (
 
 	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/mklv-ui/theme"
+
+	"github.com/dmikalova/login/internal/visits"
 )
 
 // SiteStatus is the state of one site for the status panel.
@@ -64,7 +66,29 @@ type AdminView struct {
 	Users []AdminUser
 
 	Audit []AuditRow
+
+	// Traffic is the report of the page views of TrafficDays days.
+	Traffic     visits.Report
+	TrafficDays int
 }
+
+// maxVisitors is the most visitors of a day of the report, for the bars.
+func (v AdminView) maxVisitors() int {
+	m := 1
+	for _, d := range v.Traffic.Days {
+		m = max(m, d.Visitors)
+	}
+
+	return m
+}
+
+// barStyle is the width of the bar of a day.
+func (v AdminView) barStyle(visitors int) string {
+	return "width:" + strconv.Itoa(visitors*100/v.maxVisitors()) + "%"
+}
+
+// one formats a mean with one decimal.
+func one(f float64) string { return strconv.FormatFloat(f, 'f', 1, 64) }
 
 // PreviewRow is one site on the Previews page: its link preview and its
 // square tile on the landing page.

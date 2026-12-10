@@ -21,6 +21,16 @@ type Memory struct {
 	keys       []SigningKey
 	audit      []AuditEntry
 	counts     map[string]DailyCount
+	salts      map[string][]byte
+	views      map[viewKey]PageView
+}
+
+// viewKey is the primary key of a page_views row.
+type viewKey struct {
+	day     string
+	visitor string
+	site    string
+	path    string
 }
 
 type memRefresh struct {
@@ -43,6 +53,8 @@ func NewMemory() *Memory {
 		email:      map[string]memEmail{},
 		challenges: map[string]time.Time{},
 		counts:     map[string]DailyCount{},
+		salts:      map[string][]byte{},
+		views:      map[viewKey]PageView{},
 	}
 }
 
@@ -609,5 +621,97 @@ func (m *Memory) Cleanup(_ context.Context, now time.Time) error {
 		}
 	}
 
+	today := Day(now).Format(time.DateOnly)
+	for day := range m.salts {
+		if day < today {
+			delete(m.salts, day)
+		}
+	}
+
+	oldest := Day(now.Add(-PageViewRetention)).Format(time.DateOnly)
+	for k := range m.views {
+		if k.day < oldest {
+			delete(m.views, k)
+		}
+	}
+
 	return nil
+}
+
+// VisitSalt implements Store.
+func (m *Memory) VisitSalt(_ context.Context, day time.Time, fresh []byte) ([]byte, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	d := Day(day).Format(time.DateOnly)
+	if s, ok := m.salts[d]; ok {
+		return slices.Clone(s), nil
+	}
+
+	m.salts[d] = slices.Clone(fresh)
+
+	return slices.Clone(fresh), nil
+}
+
+// RecordView implements Store.
+func (m *Memory) RecordView(_ context.Context, v PageView, fold []byte) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	d := Day(v.Day)
+	ds := d.Format(time.DateOnly)
+
+	if fold != nil && string(fold) != string(v.Visitor) {
+		for k, row := range m.views {
+			if k.day != ds || k.visitor != string(fold) {
+				continue
+			}
+
+			delete(m.views, k)
+
+			k.visitor = string(v.Visitor)
+			to := m.views[k]
+			to.Day, to.Visitor, to.Site, to.Path = d, slices.Clone(v.Visitor), k.site, k.path
+			to.Views += row.Views
+			to.SignedIn = true
+			m.views[k] = to
+		}
+	}
+
+	k := viewKey{day: ds, visitor: string(v.Visitor), site: v.Site, path: v.Path}
+	row := m.views[k]
+	row.Day, row.Visitor, row.Site, row.Path = d, slices.Clone(v.Visitor), v.Site, v.Path
+	row.Views++
+	row.SignedIn = row.SignedIn || v.SignedIn
+	m.views[k] = row
+
+	return nil
+}
+
+// PageViews implements Store.
+func (m *Memory) PageViews(_ context.Context, since time.Time) ([]PageView, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	var out []PageView
+
+	for _, row := range m.views {
+		if !row.Day.Before(Day(since)) {
+			row.Visitor = slices.Clone(row.Visitor)
+			out = append(out, row)
+		}
+	}
+
+	slices.SortFunc(out, func(a, b PageView) int {
+		if c := b.Day.Compare(a.Day); c != 0 {
+			return c
+		}
+
+		return strings.Compare(
+			a.Site+" "+a.Path+" "+string(a.Visitor),
+			b.Site+" "+b.Path+" "+string(b.Visitor),
+		)
+	})
+
+	return out, nil
 }

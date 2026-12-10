@@ -24,6 +24,7 @@ import (
 	"github.com/dmikalova/login/internal/pow"
 	"github.com/dmikalova/login/internal/seal"
 	"github.com/dmikalova/login/internal/store"
+	"github.com/dmikalova/login/internal/visits"
 	"github.com/dmikalova/login/internal/web"
 )
 
@@ -66,6 +67,7 @@ type Server struct {
 	log      *slog.Logger
 	now      func() time.Time
 	status   *statusChecker
+	visits   *visits.Keys
 
 	startBucket   *ratelimit.Bucket
 	emailBucket   *ratelimit.Bucket
@@ -73,6 +75,7 @@ type Server struct {
 	refreshBucket *ratelimit.Bucket
 	verifyBucket  *ratelimit.Bucket
 	hookBucket    *ratelimit.Bucket
+	viewBucket    *ratelimit.Bucket
 }
 
 // New returns a Server.
@@ -97,6 +100,7 @@ func New(o Options) *Server {
 		refreshBucket: ratelimit.NewBucket(time.Second, 30),
 		verifyBucket:  ratelimit.NewBucket(10*time.Second, 10),
 		hookBucket:    ratelimit.NewBucket(time.Second, 30),
+		viewBucket:    ratelimit.NewBucket(time.Second, 120),
 	}
 
 	for _, p := range o.Providers {
@@ -122,6 +126,7 @@ func New(o Options) *Server {
 	}
 
 	s.status = newStatusChecker(o.Sites, o.HTTP, o.Now)
+	s.visits = &visits.Keys{Store: o.Service.Store, Now: o.Now}
 
 	return s
 }

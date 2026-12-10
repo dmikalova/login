@@ -825,13 +825,18 @@ func (p *Postgres) DailyCounts(ctx context.Context, since time.Time) ([]DailyCou
 func (p *Postgres) Cleanup(ctx context.Context, now time.Time) error {
 	stmts := []struct {
 		sql string
-		arg time.Time
+		arg any
 	}{
 		{`DELETE FROM login.email_tokens WHERE expires_at < $1`, now.Add(-EmailTokenRetention)},
 		{`DELETE FROM login.pow_spent WHERE expires_at < $1`, now},
 		{
 			`DELETE FROM login.sessions WHERE COALESCE(revoked_at, expires_at) < $1`,
 			now.Add(-SessionRetention),
+		},
+		{`DELETE FROM login.visit_salts WHERE day < $1`, Day(now).Format(time.DateOnly)},
+		{
+			`DELETE FROM login.page_views WHERE day < $1`,
+			Day(now.Add(-PageViewRetention)).Format(time.DateOnly),
 		},
 	}
 

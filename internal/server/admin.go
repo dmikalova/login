@@ -23,6 +23,7 @@ func (s *Server) adminRoutes() http.Handler {
 
 	pages := http.NewServeMux()
 	pages.HandleFunc("GET /{$}", s.adminOverview)
+	pages.HandleFunc("GET /traffic", s.adminTraffic)
 	pages.HandleFunc("GET /users", s.adminUsers)
 	pages.HandleFunc("POST /users/{id}/export", s.adminExport)
 	pages.HandleFunc("POST /users/{id}/delete", s.adminDelete)

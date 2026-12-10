@@ -32,7 +32,7 @@ func stores(t *testing.T) map[string]Store {
 
 		t.Cleanup(p.Close)
 
-		for _, table := range []string{"users", "email_tokens", "pow_spent", "signing_keys", "audit_log", "daily_counts"} {
+		for _, table := range []string{"users", "email_tokens", "pow_spent", "signing_keys", "audit_log", "daily_counts", "visit_salts", "page_views"} {
 			if _, err := p.pool.Exec(context.Background(), "DELETE FROM login."+table); err != nil {
 				t.Fatal(err)
 			}
@@ -467,6 +467,92 @@ func TestKeysAuditCounts(t *testing.T) {
 			counts, err := s.DailyCounts(ctx, t0.Add(-24*time.Hour))
 			if err != nil || len(counts) != 1 || counts[0].Count != 2 {
 				t.Fatalf("counts %+v %v", counts, err)
+			}
+		})
+	}
+}
+
+func TestPageViews(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+
+			salt, err := s.VisitSalt(ctx, t0, []byte("first"))
+			if err != nil || string(salt) != "first" {
+				t.Fatalf("salt %q %v", salt, err)
+			}
+
+			// A second instance gets the stored salt, not its own.
+			if salt, _ := s.VisitSalt(
+				ctx,
+				t0.Add(time.Hour),
+				[]byte("second"),
+			); string(
+				salt,
+			) != "first" {
+				t.Fatalf("second salt %q", salt)
+			}
+
+			anon, user := []byte("anon"), []byte("user")
+			gallery := "gallery.keyforge.cards"
+
+			for _, path := range []string{"/", "/card/troll", "/card/troll"} {
+				if err := s.RecordView(
+					ctx,
+					PageView{Day: t0, Visitor: anon, Site: gallery, Path: path},
+					nil,
+				); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			// The sign-in moves the views of the anonymous key to the user.
+			if err := s.RecordView(
+				ctx,
+				PageView{Day: t0, Visitor: user, Site: gallery, Path: "/", SignedIn: true},
+				anon,
+			); err != nil {
+				t.Fatal(err)
+			}
+
+			rows, err := s.PageViews(ctx, t0)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			got := map[string]int{}
+
+			for _, r := range rows {
+				if string(r.Visitor) != "user" || !r.SignedIn {
+					t.Fatalf("row not folded: %+v", r)
+				}
+
+				got[r.Path] = r.Views
+			}
+
+			if len(got) != 2 || got["/"] != 2 || got["/card/troll"] != 2 {
+				t.Fatalf("views %v", got)
+			}
+
+			// The salt goes when its day ends; the views stay.
+			if err := s.Cleanup(ctx, t0.Add(24*time.Hour)); err != nil {
+				t.Fatal(err)
+			}
+
+			if salt, _ := s.VisitSalt(ctx, t0, []byte("new")); string(salt) != "new" {
+				t.Fatalf("salt after cleanup %q", salt)
+			}
+
+			if rows, _ := s.PageViews(ctx, t0); len(rows) != 2 {
+				t.Fatalf("views after cleanup: %d", len(rows))
+			}
+
+			if err := s.Cleanup(ctx, t0.Add(PageViewRetention+48*time.Hour)); err != nil {
+				t.Fatal(err)
+			}
+
+			if rows, _ := s.PageViews(ctx, t0); len(rows) != 0 {
+				t.Fatalf("views after retention: %d", len(rows))
 			}
 		})
 	}

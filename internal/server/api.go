@@ -28,6 +28,7 @@ import (
 //	POST   /api/logout             sign out this browser
 //	POST   /api/logout-all         sign out everywhere
 //	GET    /api/export             the data export (JSON)
+//	POST   /api/view               count a page view (ADR 0002); no sign-in needed
 //
 // An expired access token gives 401 {"error": "expired"}: POST /refresh
 // with credentials, then call again.
@@ -41,6 +42,7 @@ func (s *Server) apiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/logout", s.cors(s.apiLogout))
 	mux.HandleFunc("POST /api/logout-all", s.cors(s.apiAuthed(s.apiLogoutAll)))
 	mux.HandleFunc("GET /api/export", s.cors(s.apiAuthed(s.apiExport)))
+	mux.HandleFunc("POST /api/view", s.cors(s.apiView))
 	mux.HandleFunc("OPTIONS /api/", s.cors(nil))
 }
 
