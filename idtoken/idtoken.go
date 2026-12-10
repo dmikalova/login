@@ -1,7 +1,9 @@
-// Package idtoken checks the Google ID token of a Cloud Run service. A
-// keyforge.cards site sends one with each post to a login hook: the
-// metadata server of Cloud Run makes it for the service account of the
-// site. So the sites need no shared secret.
+// Package idtoken checks the Google ID token of a Cloud Run service. The
+// metadata server of Cloud Run makes the token for the service account of
+// the caller, so the services need no shared secret. A keyforge.cards site
+// sends one with each post to a login hook. The login service sends one
+// with each call to the account data endpoints of a site. The sites import
+// this package for that check.
 //
 // A token is good when Google signed it, it is for the audience, it is not
 // expired, and it names a verified service account email of the allowlist.

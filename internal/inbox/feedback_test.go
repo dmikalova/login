@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dmikalova/login/internal/idtoken"
+	"github.com/dmikalova/login/idtoken"
 	"github.com/dmikalova/login/internal/store"
 )
 

@@ -16,10 +16,10 @@ import (
 	"time"
 
 	"github.com/dmikalova/login/client"
+	"github.com/dmikalova/login/idtoken"
 	"github.com/dmikalova/login/internal/auth"
 	"github.com/dmikalova/login/internal/avatar"
 	"github.com/dmikalova/login/internal/config"
-	"github.com/dmikalova/login/internal/idtoken"
 	"github.com/dmikalova/login/internal/inbox"
 	"github.com/dmikalova/login/internal/keys"
 	"github.com/dmikalova/login/internal/mail"

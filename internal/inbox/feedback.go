@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/dmikalova/login/internal/idtoken"
+	"github.com/dmikalova/login/idtoken"
 	"github.com/dmikalova/login/internal/store"
 )
 

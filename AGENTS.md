@@ -31,7 +31,7 @@ errors and Content Security Policy errors.
 | `internal/mail`   | Amazon SES                                                   |
 | `internal/sns`    | Checks the AWS signature of SNS messages                     |
 | `internal/inbox`  | The admin inbox: the SES and feedback hooks, Discord notices |
-| `internal/idtoken`| Checks the Google ID tokens of the site service accounts     |
+| `idtoken`         | Checks the service ID tokens. The sites import it too.       |
 | `internal/avatar` | The card art avatars and the crop rule                       |
 | `internal/visits` | The page view counter: daily keys, bot filter, report        |
 | `internal/server` | The routes of login.keyforge.cards and admin.keyforge.cards  |

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dmikalova/login/internal/idtoken"
+	"github.com/dmikalova/login/idtoken"
 	"github.com/dmikalova/login/internal/store"
 )
 
