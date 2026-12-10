@@ -47,7 +47,7 @@ yet. Each provider turns on when its keys arrive.
 2. **Write the AWS values.** Write the 12-digit `AWS_ACCOUNT_ID` and a key
    of the admin user `dmikalova` (`AWS_ACCESS_KEY_ID`,
    `AWS_SECRET_ACCESS_KEY`) to `secrets/aws.sops.json`. Only the first
-   apply uses the key. Step 9 removes it.
+   apply uses the key.
 
 3. **Set the Google OAuth client.** In Google Auth Platform → Clients, open
    the Web client of the old login, or make one. Add the redirect URI
@@ -86,9 +86,10 @@ yet. Each provider turns on when its keys arrive.
 
    If a run fails, revert that commit on main, then fix it.
 
-9. **Remove the bootstrap key.** Remove `AWS_ACCESS_KEY_ID` and
-   `AWS_SECRET_ACCESS_KEY` from `secrets/aws.sops.json` and push. In the
-   IAM console, deactivate the key, then delete it.
+9. **Keep or rotate the admin key.** No stack reads the key after step 8:
+   the AWS stacks use the role `tofu-ci`, also from a laptop with gcloud
+   ADC. The key stays in `secrets/aws.sops.json` for the AWS CLI. Rotate it
+   in IAM when you want.
 
 10. **Ask for SES production access.** In the SES console (us-west-2), check
     that `mail.keyforge.cards` is verified. Then use "Request production
