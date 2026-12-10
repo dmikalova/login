@@ -311,21 +311,51 @@ form.email {
   padding: 0.5rem;
 }
 
+/* The sign-in methods: one row each, with the columns aligned. */
 .identities {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
+  display: table;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: inherit;
 }
 
-.identities li {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: center;
-  justify-content: space-between;
+.identities td {
+  padding: 0.5rem 0.5rem 0.5rem 0;
   border-bottom: 1px solid var(--line);
-  padding-bottom: 0.5rem;
+  vertical-align: middle;
+}
+
+.id-method {
+  white-space: nowrap;
+}
+
+.id-method .pico {
+  vertical-align: middle;
+  margin-right: 0.4rem;
+}
+
+.id-detail {
+  overflow-wrap: anywhere;
+}
+
+.id-used {
+  white-space: nowrap;
+}
+
+.id-action {
+  text-align: right;
+  padding-right: 0;
+}
+
+/* On a phone the date gives its place to the account. */
+@media (width < 34rem) {
+  .id-used {
+    display: none;
+  }
+}
+
+.save-status {
+  min-width: 5rem;
 }
 
 /* Admin */

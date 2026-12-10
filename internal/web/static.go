@@ -37,7 +37,7 @@ var Site = func() *layout.Site {
 		Intro:   aboutText(),
 		Credits: []layout.Credit{kfui.CreditMasterVault},
 		Styles:  []string{"css/app.css"},
-		Scripts: []string{"js/pow.js"},
+		Scripts: []string{"js/pow.js", "js/account.js"},
 	})
 	if err != nil {
 		panic(err)

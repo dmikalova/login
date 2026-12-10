@@ -853,3 +853,30 @@ func TestDeleteAccount(t *testing.T) {
 		t.Fatal("cookies left")
 	}
 }
+
+// The account page saves the name as the person types: a JSON request gets
+// 204 and a new access token, and a form post still gets the page.
+func TestAccountNameAutosave(t *testing.T) {
+	h := newHarness(t)
+	b := h.browser(t)
+	b.signIn("https://keyforge.cards/")
+
+	w := b.do(http.MethodPost, base+"/account/name", url.Values{"name": {"Ada"}},
+		map[string]string{"Sec-Fetch-Site": "same-origin", "Accept": "application/json"})
+	c, err := h.srv.verifier.Verify(context.Background(), b.cookies[client.CookieName])
+	if w.Code != http.StatusNoContent || err != nil || c.Name != "Ada" {
+		t.Fatalf("autosave: %d, token name %q, %v", w.Code, c.Name, err)
+	}
+
+	if !bytes.Contains(b.get(base+"/account").Body.Bytes(), []byte(`value="Ada"`)) {
+		t.Error("the account page does not show the saved name")
+	}
+
+	if w := b.post(
+		base+"/account/name",
+		url.Values{"name": {"Ada L"}},
+	); w.Code != http.StatusSeeOther ||
+		w.Header().Get("Location") != "/account?n=saved" {
+		t.Errorf("form post: %d %s", w.Code, w.Header().Get("Location"))
+	}
+}

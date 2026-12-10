@@ -16,10 +16,10 @@ templ AccountPage(v AccountView) {
 			<h1>Your account</h1>
 			<div class="profile">
 				@avatar(v.Me.Avatar, "lg")
-				<form method="post" action="/account/name" class="inline">
+				<form method="post" action="/account/name" class="inline" data-autosave>
 					<label for="name">Display name</label>
 					<input id="name" name="name" value={ v.Me.Name } maxlength="40" required/>
-					<button type="submit">Save</button>
+					<span class="muted save-status" data-status role="status" aria-live="polite"></span>
 				</form>
 			</div>
 		</section>
@@ -52,20 +52,36 @@ templ AccountPage(v AccountView) {
 		</section>
 		<section class="panel">
 			<h2>Sign-in methods</h2>
-			<ul class="identities">
-				for _, id := range v.Identities {
-					<li>
-						<span><strong>{ id.Label }</strong> { id.Detail }</span>
-						<span class="muted">Last used { id.LastUsed.Format(time.DateOnly) }</span>
-						if len(v.Identities) > 1 {
-							<form method="post" action="/account/unlink">
-								<input type="hidden" name="id" value={ id.ID }/>
-								<button type="submit">Remove</button>
-							</form>
-						}
-					</li>
-				}
-			</ul>
+			<table class="identities">
+				<thead class="sr">
+					<tr>
+						<th scope="col">Method</th>
+						<th scope="col">Account</th>
+						<th scope="col">Last used</th>
+						<th scope="col">Action</th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, id := range v.Identities {
+						<tr>
+							<td class="id-method">
+								@providerIcon(id.Provider)
+								<strong>{ id.Label }</strong>
+							</td>
+							<td class="id-detail">{ id.Detail }</td>
+							<td class="id-used muted">Last used { id.LastUsed.Format(time.DateOnly) }</td>
+							<td class="id-action">
+								if len(v.Identities) > 1 {
+									<form method="post" action="/account/unlink">
+										<input type="hidden" name="id" value={ id.ID }/>
+										<button type="submit">Remove</button>
+									</form>
+								}
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
 			if len(v.Identities) == 1 {
 				<p class="muted">You cannot remove your only sign-in method.</p>
 			}

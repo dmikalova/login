@@ -135,13 +135,35 @@ func authFresh(c *client.Claims, now func() time.Time) bool {
 
 func (s *Server) accountName(w http.ResponseWriter, r *http.Request) {
 	s.requireSession(w, r, func(c *client.Claims, sess store.Session) {
+		// The account page saves the name as the person types (account.js).
+		// It asks for JSON and gets a status, not a page.
+		script := r.Header.Get("Accept") == "application/json"
+
 		if _, err := s.svc.SetName(r.Context(), c.Subject, r.FormValue("name")); err != nil {
+			if script {
+				s.log.Error("save the name", "error", err)
+				writeJSON(
+					w,
+					http.StatusInternalServerError,
+					map[string]string{"error": "not saved"},
+				)
+
+				return
+			}
+
 			s.fail(w, r, "save the name", err)
 
 			return
 		}
 
 		s.reissue(w, r, sess)
+
+		if script {
+			w.WriteHeader(http.StatusNoContent)
+
+			return
+		}
+
 		http.Redirect(w, r, "/account?n=saved", http.StatusSeeOther)
 	})
 }
