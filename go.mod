@@ -12,8 +12,8 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/sts v1.56.0
 	github.com/aws/smithy-go v1.29.0
 	github.com/coreos/go-oidc/v3 v3.22.0
-	github.com/dmikalova/keyforge-data v1.62.1
-	github.com/dmikalova/keyforge-ui v0.60.0
+	github.com/dmikalova/keyforge-data v1.151.0
+	github.com/dmikalova/keyforge-ui v0.61.0
 	github.com/dmikalova/mklv-ui v0.50.0
 	github.com/dmikalova/project-standards v1.40.1
 	github.com/go-jose/go-jose/v4 v4.1.9
