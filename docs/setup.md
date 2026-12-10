@@ -49,11 +49,13 @@ yet. Each provider turns on when its keys arrive.
    `AWS_SECRET_ACCESS_KEY`) to `secrets/aws.sops.json`. Only the first
    apply uses the key.
 
-3. **Set the Google OAuth client.** In Google Auth Platform → Clients, open
-   the Web client of the old login, or make one. Add the redirect URI
-   `https://login.keyforge.cards/callback/google`. Remove the old Supabase
-   redirect URI and the JavaScript origins. Write `LOGIN_GOOGLE_CLIENT_ID`
-   and `LOGIN_GOOGLE_CLIENT_SECRET` to `secrets/gcp.sops.json`.
+3. **Make the Google OAuth client** in the project `keyforge-cards-auth`
+   (infrastructure ADR 0013), not in `mklv-infrastructure`. Set up the
+   consent screen first (step 4). Then in Google Auth Platform → Clients,
+   make a Web application client with the redirect URI
+   `https://login.keyforge.cards/callback/google` and no JavaScript
+   origins. Write `LOGIN_GOOGLE_CLIENT_ID` and `LOGIN_GOOGLE_CLIENT_SECRET`
+   to `secrets/gcp.sops.json`.
 
 4. **Put the consent screen in production.** Branding: the name
    keyforge.cards, the home page `https://keyforge.cards`, the privacy page
