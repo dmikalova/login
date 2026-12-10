@@ -6,6 +6,14 @@ import (
 	"github.com/dmikalova/login/client"
 )
 
+// The site-wide legal pages on keyforge.cards. They cover the accounts too.
+const (
+	// PrivacyURL is the privacy policy of all the keyforge.cards sites.
+	PrivacyURL = "https://keyforge.cards/privacy"
+	// TermsURL is the terms of use of all the keyforge.cards sites.
+	TermsURL = "https://keyforge.cards/terms"
+)
+
 // Me is the signed-in user of a page, or nil.
 type Me struct {
 	ID     string

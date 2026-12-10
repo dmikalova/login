@@ -42,7 +42,7 @@ templ SignInPage(v SignInView) {
 				}
 				<p class="fine">
 					Accounts are for people 13 and over. We keep only what the account needs.
-					See <a href="/privacy">how we use your data</a>.
+					See <a href={ templ.SafeURL(PrivacyURL) }>how we use your data</a> and the <a href={ templ.SafeURL(TermsURL) }>terms of use</a>.
 				</p>
 			}
 		</section>
@@ -117,36 +117,3 @@ templ LogoutPage(v LogoutView, me *Me) {
 	}
 }
 
-// PrivacyPage is the privacy text of the accounts.
-templ PrivacyPage(me *Me) {
-	@page("Privacy", me) {
-		<section class="panel prose">
-			<h1>Privacy</h1>
-			<p>Accounts are for people 13 and over. An account is private. Nobody else sees your profile.</p>
-			<p>We use your account data to give you the account that you asked for (GDPR Art. 6(1)(b), the contract). We do not sell it, share it, or use it for ads.</p>
-			<h2>What we keep</h2>
-			<ul>
-				<li>Your display name and your card art avatar.</li>
-				<li>Each sign-in method: Google, Discord or email. For each one: the provider's user ID, the email address and whether the provider verified it, and the name that the provider gave.</li>
-				<li>Your sessions: when each one started, when it was last used and when it ends. A session ends after one year without use.</li>
-				<li>Sign-in links and refresh tokens, only as one-way hashes.</li>
-				<li>Counts of sign-ins per provider per day, with no user in them.</li>
-			</ul>
-			<h2>Cookies</h2>
-			<table>
-				<thead><tr><th>Cookie</th><th>Purpose</th><th>Lifetime</th></tr></thead>
-				<tbody>
-					<tr><td><code>kf_session</code></td><td>Keeps you signed in on the keyforge.cards sites (a 15-minute token)</td><td>Up to one year, renewed when you visit</td></tr>
-					<tr><td><code>kf_refresh</code></td><td>Renews the session; only login.keyforge.cards reads it</td><td>Up to one year, renewed when you visit</td></tr>
-					<tr><td><code>kf_oauth</code></td><td>Protects a sign-in with Google or Discord while it runs</td><td>10 minutes</td></tr>
-					<tr><td><code>kf_email</code></td><td>Ties an email link to the browser that asked for it</td><td>15 minutes</td></tr>
-					<tr><td><code>kf-theme</code>, <code>kf-theme-mode</code></td><td>The theme that you chose</td><td>One year</td></tr>
-				</tbody>
-			</table>
-			<p>These cookies are strictly necessary or keep a choice that you made. We do not track you. No page loads a third-party script.</p>
-			<h2>Your data</h2>
-			<p>On your <a href="/account">account page</a> you can download all your data as JSON, and delete your account. A delete removes your personal data at once and signs you out everywhere.</p>
-			<p>Game progress stays in your browser (localStorage) on each site. It is not in your account yet.</p>
-		</section>
-	}
-}

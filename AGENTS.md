@@ -51,4 +51,5 @@ errors and Content Security Policy errors.
   `internal/server/server.go` enforces it.
 - **Commit the generated templ code.**
 - A change to the cookies, the stored data or the token claims changes the
-  privacy page, the ADR and the README in the same commit.
+  privacy policy (keyforge.cards repository, `internal/web/legal.templ`),
+  the ADR and the README in the same change.

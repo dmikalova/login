@@ -55,7 +55,9 @@ templ footer() {
 		<p>
 			<a href="https://keyforge.cards">keyforge.cards</a>
 			<span>·</span>
-			<a href="/privacy">Privacy</a>
+			<a href={ templ.SafeURL(PrivacyURL) }>Privacy</a>
+			<span>·</span>
+			<a href={ templ.SafeURL(TermsURL) }>Terms</a>
 			<span>·</span>
 			<a href="https://github.com/dmikalova/login">Source</a>
 			<label class="theme-picker">Theme <select data-theme-picker aria-label="Theme"></select></label>

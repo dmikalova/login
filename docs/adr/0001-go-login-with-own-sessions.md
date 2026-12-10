@@ -115,7 +115,11 @@ that every site checks offline.**
 ### Privacy
 
 - The lawful basis is the contract (GDPR Art. 6(1)(b)). Accounts are for
-  people 13 and over. The sign-in page and the privacy page say so.
+  people 13 and over. The sign-in page and the privacy policy say so.
+- The privacy policy and the terms of use are on keyforge.cards
+  (`https://keyforge.cards/privacy`, `https://keyforge.cards/terms`). They
+  cover every keyforge.cards site and the accounts. The login host serves
+  no privacy page; its pages link to these two.
 - The data is private. There are no public profiles.
 - Export and delete are on the account page and in the API.
 - The daily counts hold no user ID.

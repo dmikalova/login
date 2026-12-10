@@ -37,7 +37,6 @@ login.keyforge.cards:
 | `POST /logout-all`           | Sign out everywhere                                  |
 | `GET /account`               | Account page; `POST /account/*` changes it           |
 | `GET /account/export`        | All the account data as JSON                         |
-| `GET /privacy`               | The privacy text                                     |
 | `GET /.well-known/jwks.json` | The public keys of the access tokens                 |
 | `/api/*`                     | The JSON account API (see `internal/server/api.go`)  |
 | `GET /health`                | Liveness                                             |

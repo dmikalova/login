@@ -56,10 +56,6 @@ func (s *Server) signInView(
 	return v
 }
 
-func (s *Server) privacyPage(w http.ResponseWriter, r *http.Request) {
-	s.render(w, r, http.StatusOK, web.PrivacyPage(s.meOf(r)))
-}
-
 // flow is the state of one provider sign-in. It travels in the kf_oauth
 // cookie, sealed with the KEK, so the browser can neither read nor change
 // it.

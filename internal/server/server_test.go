@@ -748,6 +748,21 @@ func TestPagesAndHeaders(t *testing.T) {
 		t.Fatal("the age text is missing")
 	}
 
+	// The privacy policy and the terms are on keyforge.cards. This host has
+	// no privacy page.
+	for _, link := range []string{
+		`href="https://keyforge.cards/privacy"`,
+		`href="https://keyforge.cards/terms"`,
+	} {
+		if !strings.Contains(body, link) {
+			t.Fatalf("the page has no %s", link)
+		}
+	}
+
+	if w := b.get(base + "/privacy"); w.Code != http.StatusNotFound {
+		t.Fatalf("/privacy: %d, want 404", w.Code)
+	}
+
 	for _, banned := range []string{"accounts.google.com/gsi", "cdn.", "googleapis.com/css"} {
 		if strings.Contains(body, banned) {
 			t.Fatalf("third-party resource %q", banned)

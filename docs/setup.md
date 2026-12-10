@@ -59,7 +59,8 @@ yet. Each provider turns on when its keys arrive.
 
 4. **Put the consent screen in production.** Branding: the name
    keyforge.cards, the home page `https://keyforge.cards`, the privacy page
-   `https://login.keyforge.cards/privacy`, the authorized domain
+   `https://keyforge.cards/privacy`, the terms of service
+   `https://keyforge.cards/terms`, the authorized domain
    keyforge.cards. Data access: only `openid`, `userinfo.email` and
    `userinfo.profile`, so Google needs no review. Audience: publish the app.
 

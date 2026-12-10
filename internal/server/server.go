@@ -146,7 +146,6 @@ func (s *Server) loginRoutes() http.Handler {
 	s.common(mux)
 
 	mux.HandleFunc("GET /{$}", s.signInPage)
-	mux.HandleFunc("GET /privacy", s.privacyPage)
 	mux.HandleFunc("POST /start/{provider}", s.start)
 	mux.HandleFunc("GET /callback/{provider}", s.callback)
 	mux.HandleFunc("GET /pow/challenge", s.powChallenge)
