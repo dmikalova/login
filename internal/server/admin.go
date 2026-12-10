@@ -37,6 +37,24 @@ func (s *Server) adminRoutes() http.Handler {
 
 	mux.Handle("/", guarded)
 
+	// SNS posts from AWS with no session. The hook accepts only messages
+	// that AWS signed for the allowed topics (package sns). The rate limit
+	// stops a stranger from making it fetch certificates in a loop.
+	if s.o.Hook != nil {
+		mux.Handle(
+			"POST /hooks/sns",
+			http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if !s.hookBucket.AllowRequest(r, s.now()) {
+					http.Error(w, "too many requests", http.StatusTooManyRequests)
+
+					return
+				}
+
+				s.o.Hook.ServeHTTP(w, r)
+			}),
+		)
+	}
+
 	return mux
 }
 

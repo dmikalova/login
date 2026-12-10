@@ -27,6 +27,8 @@ errors and Content Security Policy errors.
 | `internal/oauth`  | Google (OIDC) and Discord (OAuth 2)                          |
 | `internal/pow`    | The proof-of-work challenge of the email form                |
 | `internal/mail`   | Amazon SES                                                   |
+| `internal/sns`    | Checks the AWS signature of SNS messages                     |
+| `internal/inbox`  | Sends the support inbox messages to Discord                  |
 | `internal/avatar` | The card art avatars and the crop rule                       |
 | `internal/server` | The routes of login.keyforge.cards and admin.keyforge.cards  |
 | `internal/web`    | templ pages and the embedded static files                    |

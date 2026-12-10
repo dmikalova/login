@@ -19,11 +19,13 @@ import (
 	"github.com/dmikalova/login/internal/auth"
 	"github.com/dmikalova/login/internal/avatar"
 	"github.com/dmikalova/login/internal/config"
+	"github.com/dmikalova/login/internal/inbox"
 	"github.com/dmikalova/login/internal/keys"
 	"github.com/dmikalova/login/internal/mail"
 	"github.com/dmikalova/login/internal/oauth"
 	"github.com/dmikalova/login/internal/seal"
 	"github.com/dmikalova/login/internal/server"
+	"github.com/dmikalova/login/internal/sns"
 	"github.com/dmikalova/login/internal/store"
 )
 
@@ -104,6 +106,11 @@ func run() error {
 
 	if err := setupSignIn(startCtx, ctx, cfg, svc, &opts, log); err != nil {
 		return err
+	}
+
+	if cfg.InboxReady() {
+		v := &sns.Verifier{Topics: cfg.SNSTopicARNs}
+		opts.Hook = v.Handler(inbox.New(cfg.InboxWebhookURL, log).Notify, log)
 	}
 
 	srv := server.New(opts)

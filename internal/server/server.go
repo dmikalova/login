@@ -49,6 +49,9 @@ type Options struct {
 	Now          func() time.Time
 	// HTTP fetches the site status. Nil gets a client with a timeout.
 	HTTP *http.Client
+	// Hook serves the signed SNS deliveries of the support inbox on the
+	// admin host. Nil turns the route off.
+	Hook http.Handler
 }
 
 // Server serves the routes.
@@ -69,6 +72,7 @@ type Server struct {
 	powBucket     *ratelimit.Bucket
 	refreshBucket *ratelimit.Bucket
 	verifyBucket  *ratelimit.Bucket
+	hookBucket    *ratelimit.Bucket
 }
 
 // New returns a Server.
@@ -92,6 +96,7 @@ func New(o Options) *Server {
 		powBucket:     ratelimit.NewBucket(2*time.Second, 20),
 		refreshBucket: ratelimit.NewBucket(time.Second, 30),
 		verifyBucket:  ratelimit.NewBucket(10*time.Second, 10),
+		hookBucket:    ratelimit.NewBucket(time.Second, 30),
 	}
 
 	for _, p := range o.Providers {

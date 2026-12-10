@@ -34,7 +34,7 @@ func TestLoadMinimal(t *testing.T) {
 		t.Fatal("a provider is on without its secrets")
 	}
 
-	if len(cfg.Missing()) != 5 || cfg.BaseURL != DefaultBaseURL ||
+	if len(cfg.Missing()) != 6 || cfg.BaseURL != DefaultBaseURL ||
 		cfg.CookieDomain != "keyforge.cards" {
 		t.Fatalf("cfg %+v", cfg)
 	}
@@ -45,7 +45,8 @@ func TestLoadFull(t *testing.T) {
 	cfg, err := Load(
 		write(t, `{"DATABASE_URL_TRANSACTION":"postgres://x","KEY_ENCRYPTION_KEY":"`+kek+`",
 		"GOOGLE_CLIENT_ID":"g","GOOGLE_CLIENT_SECRET":"gs","DISCORD_CLIENT_ID":"d","DISCORD_CLIENT_SECRET":"ds",
-		"SES_ROLE_ARN":"arn:aws:iam::000000000000:role/login-ses","ADMIN_USER_IDS":"AAAA, bbbb"}`),
+		"SES_ROLE_ARN":"arn:aws:iam::000000000000:role/login-ses","ADMIN_USER_IDS":"AAAA, bbbb",
+		"SNS_TOPIC_ARNS":"arn:aws:sns:us-west-2:000000000000:Support-Inbox","INBOX_WEBHOOK_URL":"https://discord.example/w"}`),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -53,6 +54,11 @@ func TestLoadFull(t *testing.T) {
 
 	if !cfg.GoogleReady() || !cfg.DiscordReady() || !cfg.EmailReady() || len(cfg.Missing()) != 0 {
 		t.Fatalf("cfg %+v", cfg)
+	}
+
+	if !cfg.InboxReady() ||
+		cfg.SNSTopicARNs[0] != "arn:aws:sns:us-west-2:000000000000:Support-Inbox" {
+		t.Fatalf("the topic ARN must keep its case: %v", cfg.SNSTopicARNs)
 	}
 
 	if len(cfg.Admins) != 2 || cfg.Admins[0] != "aaaa" {

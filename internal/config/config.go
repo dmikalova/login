@@ -66,6 +66,11 @@ type Config struct {
 
 	Admins []string
 
+	// SNSTopicARNs are the SNS topics that may post to the inbox endpoint.
+	SNSTopicARNs []string
+	// InboxWebhookURL is the Discord webhook of the inbox.
+	InboxWebhookURL string
+
 	BaseURL      string
 	AdminHost    string
 	CookieDomain string
@@ -87,6 +92,8 @@ type secrets struct {
 	DiscordClientSecret    string `json:"DISCORD_CLIENT_SECRET"`
 	SESRoleARN             string `json:"SES_ROLE_ARN"`
 	AdminUserIDs           string `json:"ADMIN_USER_IDS"`
+	SNSTopicARNs           string `json:"SNS_TOPIC_ARNS"`
+	InboxWebhookURL        string `json:"INBOX_WEBHOOK_URL"`
 }
 
 // Load reads the mounted secret and the environment, then validates both.
@@ -120,6 +127,8 @@ func Load(path string) (Config, error) {
 		DiscordClientSecret: strings.TrimSpace(s.DiscordClientSecret),
 		SESRoleARN:          strings.TrimSpace(s.SESRoleARN),
 		Admins:              splitList(s.AdminUserIDs),
+		SNSTopicARNs:        splitFields(s.SNSTopicARNs),
+		InboxWebhookURL:     strings.TrimSpace(s.InboxWebhookURL),
 		SESRegion:           env("SES_REGION", DefaultSESRegion),
 		SESConfigSet:        env("SES_CONFIGURATION_SET", DefaultSESConfigSet),
 		MailFrom:            env("MAIL_FROM", DefaultMailFrom),
@@ -151,14 +160,21 @@ func env(name, fallback string) string {
 	return fallback
 }
 
+// splitList splits a list and lowercases each item.
 func splitList(s string) []string {
-	var out []string
-
-	for f := range strings.FieldsFuncSeq(s, func(r rune) bool { return r == ',' || r == ' ' || r == '\n' }) {
-		out = append(out, strings.ToLower(f))
+	out := splitFields(s)
+	for i, f := range out {
+		out[i] = strings.ToLower(f)
 	}
 
 	return out
+}
+
+// splitFields splits a list at commas, spaces and line breaks.
+func splitFields(s string) []string {
+	return slices.Collect(
+		strings.FieldsFuncSeq(s, func(r rune) bool { return r == ',' || r == ' ' || r == '\n' }),
+	)
 }
 
 func (c Config) validate() error {
@@ -193,6 +209,11 @@ func (c Config) EmailReady() bool {
 	return c.SignInReady() && c.SESRoleARN != ""
 }
 
+// InboxReady reports whether the SNS inbox endpoint is on.
+func (c Config) InboxReady() bool {
+	return len(c.SNSTopicARNs) > 0 && c.InboxWebhookURL != ""
+}
+
 // Missing lists what each off provider needs, for the start-up warnings.
 // It names config keys only, never values.
 func (c Config) Missing() []string {
@@ -212,6 +233,10 @@ func (c Config) Missing() []string {
 
 	if !c.EmailReady() {
 		out = append(out, "SES_ROLE_ARN: email sign-in is off")
+	}
+
+	if !c.InboxReady() {
+		out = append(out, "SNS_TOPIC_ARNS and INBOX_WEBHOOK_URL: the support inbox is off")
 	}
 
 	if len(c.Admins) == 0 {
