@@ -368,10 +368,6 @@ td {
   color: var(--error);
 }
 
-.prose ul {
-  padding-left: 1.2rem;
-}
-
 /* Admin: previews and themes */
 
 .preview-pair {
