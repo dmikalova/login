@@ -145,10 +145,11 @@ without its keys is off: its button does not show, and the log has a warning.
 | `SES_ROLE_ARN`                                 | Email sign-in: the AWS role that may send    |
 | `ADMIN_USER_IDS`                               | The admins, comma-separated user IDs         |
 | `SNS_TOPIC_ARNS`                               | The SNS topics that the hook accepts         |
-| `INBOX_WEBHOOK_URL`                            | The Discord webhook of the support inbox     |
+| `INBOX_WEBHOOK_URL`                            | The Discord webhook of the inbox notices     |
 
 Environment: `BASE_URL`, `ADMIN_HOST`, `COOKIE_DOMAIN`, `RETURN_HOSTS`
-(extra exact hosts), `SES_REGION`, `MAIL_FROM`, `SES_CONFIGURATION_SET`,
+(extra exact hosts), `INBOX_SENDERS` (the service accounts of the sites that
+may post feedback), `SES_REGION`, `MAIL_FROM`, `SES_CONFIGURATION_SET`,
 `DATASET_URL`, `PORT` and `DEV=true` (localhost return URLs, host-only
 cookies, the hub also at `/admin`).
 
@@ -158,13 +159,27 @@ service account from the Cloud Run metadata server, with the audience
 the role in `SES_ROLE_ARN`. The role trusts only this service account
 (infrastructure ADR 0012). Email sign-in does not work outside Cloud Run.
 
-## Support inbox
+## Admin inbox
 
-Email to `support@keyforge.cards` goes to a Discord channel. Amazon SES
-receives the email, saves it to S3 and publishes it to an SNS topic. SNS
-posts the message to `POST /hooks/sns` on the admin host. The hook sends a
-short embed to the Discord webhook in `INBOX_WEBHOOK_URL`. The full email
-stays in S3; the embed footer gives its key.
+The inbox of the admin hub (`/inbox`) holds three kinds of items:
+
+- The feedback of the sites. Each site posts its feedback form to the inbox.
+- The email to `support@keyforge.cards`.
+- The bounces and the complaints of the login email, with masked addresses.
+
+The service stores each item first. Then it posts a short notice to the
+Discord webhook in `INBOX_WEBHOOK_URL`: the kind, the number, the title and
+a link to the item on the admin hub. The notice has no message text and no
+email address. Read the item on the admin hub, then resolve it there. Each
+item read, resolve and reopen writes the audit log. Cleanup deletes an item
+one year after it is resolved. ADR 0003 records the design.
+
+### Support email
+
+Amazon SES receives the email, saves it to S3 and publishes it to an SNS
+topic. SNS posts the message to `POST /hooks/sns` on the admin host. The
+item keeps the sender, the subject and the text of the email. The raw email
+stays in S3; the item gives its key.
 
 The hook has no session, so it trusts only the AWS signature:
 
@@ -174,9 +189,24 @@ The hook has no session, so it trusts only the AWS signature:
 - It refuses a message older than 1 hour and a repeated message ID.
 - It has a rate limit for each IP address and for the Discord posts.
 
-A post that fails a check gets 403 and does not reach Discord. The hook
-drops email with a spam or virus verdict. Bounce and complaint events of
-the sign-in email also go to the channel, with masked addresses.
+A post that fails a check gets 403 and does not reach the inbox. The hook
+drops email with a spam or virus verdict.
+
+### Feedback of the sites
+
+The feedback form of each site uses the `feedback.Inbox` sender of mklv-ui.
+It posts JSON to `POST /hooks/feedback` on the admin host, with a Google ID
+token of the service account of the site. The Cloud Run metadata server
+makes the token for the audience `https://admin.keyforge.cards`. So the
+sites have no shared secret. The hook takes a post only if:
+
+- Google signed the token, and the token is for the audience and not expired.
+- The token names a verified service account email in `INBOX_SENDERS`.
+
+A reader who is signed in can ask for a follow-up. The item then keeps the
+account ID. The item page links to the user lookup, which gives the address.
+An account delete clears the account ID of the item. The account export has
+the feedback with a follow-up.
 
 ## Developing
 

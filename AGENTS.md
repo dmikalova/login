@@ -2,7 +2,8 @@
 
 Conventions for this repository. The design is in
 `docs/adr/0001-go-login-with-own-sessions.md`. The page view counter is in
-`docs/adr/0002-count-page-views-without-cookies.md`.
+`docs/adr/0002-count-page-views-without-cookies.md`. The admin inbox is in
+`docs/adr/0003-admin-inbox.md`.
 
 ## Validation
 
@@ -29,7 +30,8 @@ errors and Content Security Policy errors.
 | `internal/pow`    | The proof-of-work challenge of the email form                |
 | `internal/mail`   | Amazon SES                                                   |
 | `internal/sns`    | Checks the AWS signature of SNS messages                     |
-| `internal/inbox`  | Sends the support inbox messages to Discord                  |
+| `internal/inbox`  | The admin inbox: the SES and feedback hooks, Discord notices |
+| `internal/idtoken`| Checks the Google ID tokens of the site service accounts     |
 | `internal/avatar` | The card art avatars and the crop rule                       |
 | `internal/visits` | The page view counter: daily keys, bot filter, report        |
 | `internal/server` | The routes of login.keyforge.cards and admin.keyforge.cards  |

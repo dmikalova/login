@@ -10,6 +10,7 @@ templ AdminPage(v AdminView) {
 	@page("Admin", v.Me) {
 		<nav class="panel admin-nav" aria-label="Admin">
 			@adminLink(v, "", "Overview")
+			@adminInboxLink(v)
 			@adminLink(v, "traffic", "Traffic")
 			@adminLink(v, "users", "Users")
 			@adminLink(v, "audit", "Audit log")
@@ -23,6 +24,12 @@ templ AdminPage(v AdminView) {
 			<p class="error panel" role="alert">{ v.Error }</p>
 		}
 		switch v.Section {
+			case "inbox":
+				if v.Item != nil {
+					@adminInboxItem(v, *v.Item)
+				} else {
+					@adminInbox(v)
+				}
 			case "traffic":
 				@adminTraffic(v)
 			case "users":
@@ -51,6 +58,7 @@ templ adminOverview(v AdminView) {
 	<section class="panel">
 		<h1>Admin</h1>
 		<p><strong>{ strconv.Itoa(v.UserTotal) }</strong> accounts.</p>
+		<p><a href={ templ.SafeURL(v.Base + "/inbox") }><strong>{ strconv.Itoa(v.InboxOpen) }</strong> open inbox items</a>.</p>
 	</section>
 	<section class="panel">
 		<h2>Sites</h2>
@@ -298,4 +306,134 @@ templ adminThemes() {
 			</section>
 		}
 	</div>
+}
+
+// adminInboxLink is the menu link of the inbox, with the number of open
+// items.
+templ adminInboxLink(v AdminView) {
+	if v.Section == "inbox" {
+		<a href={ templ.SafeURL(v.Base + "/inbox") } aria-current="page">Inbox <span class="count">{ strconv.Itoa(v.InboxOpen) }</span></a>
+	} else {
+		<a href={ templ.SafeURL(v.Base + "/inbox") }>Inbox <span class="count">{ strconv.Itoa(v.InboxOpen) }</span></a>
+	}
+}
+
+// adminInbox lists the feedback of the sites, the support email and the
+// bounces of the login email: the open items first.
+templ adminInbox(v AdminView) {
+	<section class="panel">
+		<h1>Inbox</h1>
+		<p class="muted">
+			The feedback of the sites, the email to support@keyforge.cards and the bounces
+			and complaints of the login email. Discord gets a link to each new item.
+			Resolve an item when it is done. A resolved item goes after one year.
+		</p>
+		<nav class="filters" aria-label="Filter">
+			for _, f := range inboxFilters {
+				if v.InboxShow == f.Show {
+					<a href={ templ.SafeURL(v.Base + "/inbox?show=" + f.Show) } aria-current="page">{ f.Label }</a>
+				} else {
+					<a href={ templ.SafeURL(v.Base + "/inbox?show=" + f.Show) }>{ f.Label }</a>
+				}
+			}
+		</nav>
+	</section>
+	<section class="panel">
+		if len(v.Inbox) == 0 {
+			<p class="muted">No items.</p>
+		} else {
+			<table class="inbox">
+				<thead>
+					<tr><th>Item</th><th>Received (UTC)</th><th>State</th></tr>
+				</thead>
+				<tbody>
+					for _, it := range v.Inbox {
+						<tr class={ templ.KV("done", it.Resolved()) }>
+							<td>
+								<a href={ templ.SafeURL(v.Base + "/inbox/" + it.ID) }>{ it.Title }</a>
+								<span class="item-meta">
+									#{ it.ID } · { it.KindLabel() }
+									if it.Site != "" {
+										· { it.Site }
+									}
+								</span>
+							</td>
+							<td>{ utc(it.CreatedAt) }</td>
+							<td>
+								if it.Resolved() {
+									<span class="muted">resolved</span>
+								} else {
+									<span class="bad">open</span>
+								}
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		}
+	</section>
+}
+
+// adminInboxItem shows one item, with the button that resolves it or opens
+// it again.
+templ adminInboxItem(v AdminView, it InboxRow) {
+	<section class="panel">
+		<p><a href={ templ.SafeURL(v.Base + "/inbox") }>← Inbox</a></p>
+		<h1>{ it.Title }</h1>
+		<p class="muted">
+			#{ it.ID } · { it.KindLabel() }
+			if it.Site != "" {
+				· { it.Site }
+			}
+			· received { utc(it.CreatedAt) } UTC
+		</p>
+		if it.Resolved() {
+			<p class="ok">Resolved { utc(it.ResolvedAt) } UTC by <code>{ it.ResolvedBy }</code>.</p>
+		}
+		<div class="row">
+			if it.Resolved() {
+				<form method="post" action={ templ.SafeURL(v.Base + "/inbox/" + it.ID + "/reopen") }>
+					<button type="submit">Open again</button>
+				</form>
+			} else {
+				<form method="post" action={ templ.SafeURL(v.Base + "/inbox/" + it.ID + "/resolve") }>
+					<button type="submit" class="primary">Resolve</button>
+				</form>
+			}
+		</div>
+	</section>
+	if len(it.Fields) > 0 || it.AccountID != "" {
+		<section class="panel">
+			<table class="fields">
+				<tbody>
+					for _, f := range it.Fields {
+						<tr>
+							<th scope="row">{ f.Name }</th>
+							if f.IsLink() {
+								<td><a href={ templ.SafeURL(f.Value) } rel="noreferrer">{ f.Value }</a></td>
+							} else {
+								<td>{ f.Value }</td>
+							}
+						</tr>
+					}
+					if it.AccountID != "" {
+						<tr>
+							<th scope="row">Follow-up</th>
+							<td>
+								{ it.FollowUpLabel() } · account
+								<a href={ templ.SafeURL(v.Base + "/users?q=" + it.AccountID) }><code>{ it.AccountID }</code></a>
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</section>
+	}
+	<section class="panel">
+		if it.Body == "" {
+			<p class="muted">No text.</p>
+		} else {
+			<pre class="inbox-body">{ it.Body }</pre>
+		}
+	</section>
 }

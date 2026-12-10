@@ -19,6 +19,7 @@ import (
 	"github.com/dmikalova/login/internal/auth"
 	"github.com/dmikalova/login/internal/avatar"
 	"github.com/dmikalova/login/internal/config"
+	"github.com/dmikalova/login/internal/idtoken"
 	"github.com/dmikalova/login/internal/inbox"
 	"github.com/dmikalova/login/internal/keys"
 	"github.com/dmikalova/login/internal/mail"
@@ -108,10 +109,7 @@ func run() error {
 		return err
 	}
 
-	if cfg.InboxReady() {
-		v := &sns.Verifier{Topics: cfg.SNSTopicARNs}
-		opts.Hook = v.Handler(inbox.New(cfg.InboxWebhookURL, log).Notify, log)
-	}
+	setupInbox(cfg, db, &opts, log)
 
 	srv := server.New(opts)
 	go srv.Cleanup(ctx)
@@ -224,4 +222,28 @@ func serve(ctx context.Context, port string, h http.Handler, log *slog.Logger) e
 	defer cancel()
 
 	return srv.Shutdown(shutdownCtx)
+}
+
+// setupInbox turns on the hooks of the admin inbox: the SNS hook of the
+// support email, and the feedback hook of the sites. Each one is off
+// without its config.
+func setupInbox(cfg config.Config, db inbox.Store, opts *server.Options, log *slog.Logger) {
+	adminURL := "https://" + cfg.AdminHost
+	if cfg.Dev {
+		adminURL = cfg.BaseURL + "/admin"
+	}
+
+	box := inbox.New(db, cfg.InboxWebhookURL, adminURL+"/inbox/", log)
+
+	if cfg.InboxReady() {
+		v := &sns.Verifier{Topics: cfg.SNSTopicARNs}
+		opts.Hook = v.Handler(box.SES, log)
+	}
+
+	if cfg.FeedbackReady() {
+		opts.FeedbackHook = box.Feedback(&idtoken.Verifier{
+			Audience: "https://" + cfg.AdminHost,
+			Allowed:  cfg.InboxSenders,
+		})
+	}
 }

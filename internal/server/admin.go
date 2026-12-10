@@ -23,6 +23,10 @@ func (s *Server) adminRoutes() http.Handler {
 
 	pages := http.NewServeMux()
 	pages.HandleFunc("GET /{$}", s.adminOverview)
+	pages.HandleFunc("GET /inbox", s.adminInbox)
+	pages.HandleFunc("GET /inbox/{id}", s.adminInboxItem)
+	pages.HandleFunc("POST /inbox/{id}/resolve", s.adminInboxResolve)
+	pages.HandleFunc("POST /inbox/{id}/reopen", s.adminInboxReopen)
 	pages.HandleFunc("GET /traffic", s.adminTraffic)
 	pages.HandleFunc("GET /users", s.adminUsers)
 	pages.HandleFunc("POST /users/{id}/export", s.adminExport)
@@ -41,24 +45,35 @@ func (s *Server) adminRoutes() http.Handler {
 	mux.Handle("/", guarded)
 
 	// SNS posts from AWS with no session. The hook accepts only messages
-	// that AWS signed for the allowed topics (package sns). The rate limit
-	// stops a stranger from making it fetch certificates in a loop.
-	if s.o.Hook != nil {
-		mux.Handle(
-			"POST /hooks/sns",
-			http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if !s.hookBucket.AllowRequest(r, s.now()) {
-					http.Error(w, "too many requests", http.StatusTooManyRequests)
+	// that AWS signed for the allowed topics (package sns). The sites post
+	// feedback with the Google ID token of their service account (package
+	// idtoken). The rate limit stops a stranger from making the hooks fetch
+	// certificates or keys in a loop.
+	for path, h := range map[string]http.Handler{
+		"/hooks/sns":      s.o.Hook,
+		"/hooks/feedback": s.o.FeedbackHook,
+	} {
+		if h == nil {
+			continue
+		}
 
-					return
-				}
-
-				s.o.Hook.ServeHTTP(w, r)
-			}),
-		)
+		mux.Handle("POST "+path, s.limitHook(h))
 	}
 
 	return mux
+}
+
+// limitHook puts a hook behind the hook rate limit.
+func (s *Server) limitHook(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !s.hookBucket.AllowRequest(r, s.now()) {
+			http.Error(w, "too many requests", http.StatusTooManyRequests)
+
+			return
+		}
+
+		h.ServeHTTP(w, r)
+	})
 }
 
 // adminCheck checks the allowlist and the session in the store, so a
@@ -84,15 +99,31 @@ func (s *Server) adminCheck(next http.Handler) http.Handler {
 	})
 }
 
-func (s *Server) adminView(r *http.Request, section string) web.AdminView {
-	v := web.AdminView{Section: section}
+// adminBase is the path prefix of the hub: "" on the admin host, "/admin"
+// on the login host in dev.
+func (s *Server) adminBase(r *http.Request) string {
 	if r.Host != s.o.AdminHost {
-		v.Base = "/admin"
+		return "/admin"
 	}
+
+	return ""
+}
+
+func (s *Server) adminView(r *http.Request, section string) web.AdminView {
+	v := web.AdminView{Section: section, Base: s.adminBase(r)}
 
 	if u := client.UserFrom(r.Context()); u != nil {
 		v.Me = &web.Me{ID: u.ID, Name: u.Name, Avatar: u.Avatar, Admin: true}
 	}
+
+	// The menu shows the open items. A failed count shows 0: the page
+	// still works.
+	n, err := s.svc.Store.OpenInboxCount(r.Context())
+	if err != nil {
+		s.log.Warn("count the open inbox items", "error", err)
+	}
+
+	v.InboxOpen = n
 
 	return v
 }

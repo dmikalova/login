@@ -494,3 +494,45 @@ th.num {
   border-radius: 999px;
   background: var(--primary);
 }
+
+.admin-nav .count {
+  font-size: 0.8em;
+  opacity: 0.7;
+}
+
+.filters {
+  display: flex;
+  gap: 1rem;
+}
+
+.filters a[aria-current] {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+table.inbox tr.done td {
+  opacity: 0.6;
+}
+
+table.fields th {
+  text-align: left;
+  white-space: nowrap;
+  vertical-align: top;
+}
+
+table.fields td {
+  overflow-wrap: anywhere;
+}
+
+.inbox-body {
+  margin: 0;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.item-meta {
+  display: block;
+  color: var(--muted);
+  font-size: 0.85em;
+}

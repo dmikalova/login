@@ -219,8 +219,25 @@ type Store interface {
 	// PageViews returns the rows from the day of since on.
 	PageViews(ctx context.Context, since time.Time) ([]PageView, error)
 
+	// AddInboxItem stores an item and returns its ID. An AccountID that
+	// names no user is not stored.
+	AddInboxItem(ctx context.Context, it InboxItem) (int64, error)
+	// InboxItem returns one item, or ErrNotFound.
+	InboxItem(ctx context.Context, id int64) (InboxItem, error)
+	// InboxItems returns at most limit items of the filter: the open items
+	// first, then the newest first.
+	InboxItems(ctx context.Context, f InboxFilter, limit int) ([]InboxItem, error)
+	// InboxItemsFor returns the items that name the account.
+	InboxItemsFor(ctx context.Context, accountID string) ([]InboxItem, error)
+	// OpenInboxCount returns the number of open items.
+	OpenInboxCount(ctx context.Context) (int, error)
+	// ResolveInboxItem marks an item resolved by the admin at the time. A
+	// zero time opens the item again. An unknown item gives ErrNotFound.
+	ResolveInboxItem(ctx context.Context, id int64, by string, at time.Time) error
+
 	// Cleanup deletes the expired tokens, challenges and sessions, the
-	// salts of the past days, and the page views after PageViewRetention.
+	// salts of the past days, the page views after PageViewRetention, and
+	// the inbox items resolved before InboxRetention.
 	Cleanup(ctx context.Context, now time.Time) error
 }
 

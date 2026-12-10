@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/dmikalova/login/internal/sns"
+	"github.com/dmikalova/login/internal/store"
 )
 
 const rawEmail = "From: Ada <ada@example.com>\r\n" +
@@ -29,6 +30,8 @@ const rawEmail = "From: Ada <ada@example.com>\r\n" +
 	"\r\n" +
 	"<p>My deck</p>\r\n" +
 	"--b1--\r\n"
+
+const itemURL = "https://admin.keyforge.cards/inbox/"
 
 type posted struct {
 	Username        string           `json:"username"`
@@ -60,7 +63,7 @@ func received(spam, dmarc string, content string) sns.Message {
 	return sns.Message{Type: sns.TypeNotification, Message: string(b)}
 }
 
-func setup(t *testing.T) (*Notifier, *[]posted) {
+func setup(t *testing.T) (*Inbox, *store.Memory, *[]posted) {
 	t.Helper()
 
 	var got []posted
@@ -73,15 +76,41 @@ func setup(t *testing.T) (*Notifier, *[]posted) {
 	}))
 	t.Cleanup(srv.Close)
 
-	n := New(srv.URL, slog.New(slog.DiscardHandler))
-	n.Now = func() time.Time { return time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC) }
+	mem := store.NewMemory()
+	b := New(mem, srv.URL, itemURL, slog.New(slog.DiscardHandler))
+	b.Now = func() time.Time { return time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC) }
 
-	return n, &got
+	return b, mem, &got
 }
 
+func items(t *testing.T, mem *store.Memory) []store.InboxItem {
+	t.Helper()
+
+	out, err := mem.InboxItems(context.Background(), store.InboxAll, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return out
+}
+
+// TestReceived checks that an email is stored in full and that the notice
+// has only the subject and the link: no body and no address.
 func TestReceived(t *testing.T) {
-	n, got := setup(t)
-	n.Notify(context.Background(), received("PASS", "PASS", rawEmail))
+	b, mem, got := setup(t)
+	b.SES(context.Background(), received("PASS", "PASS", rawEmail))
+
+	all := items(t, mem)
+	if len(all) != 1 {
+		t.Fatalf("items %d", len(all))
+	}
+
+	it := all[0]
+	if it.Kind != store.InboxEmail || it.Title != "Help @everyone" ||
+		it.Body != "My deck is missing café cards." || len(it.Fields) != 3 ||
+		it.Fields[0].Value != "Ada <ada@example.com>" || it.Fields[2].Value != "support/abc123" {
+		t.Fatalf("item %+v", it)
+	}
 
 	if len(*got) != 1 {
 		t.Fatalf("posts %d", len(*got))
@@ -93,67 +122,90 @@ func TestReceived(t *testing.T) {
 	}
 
 	e := p.Embeds[0]
-	if !strings.Contains(e.Title, "Help") || e.Description != "My deck is missing café cards." ||
-		e.Footer == nil || e.Footer.Text != "S3 key support/abc123" || e.Color != colorMail {
+	if e.Title != "📨 New email #1" || e.URL != itemURL+"1" || e.Color != colorMail ||
+		!strings.Contains(e.Description, "Help") {
 		t.Fatalf("embed %+v", e)
+	}
+
+	if strings.Contains(e.Description, "ada@") || strings.Contains(e.Description, "café") {
+		t.Fatalf("the notice holds the address or the body: %q", e.Description)
 	}
 }
 
 func TestDMARCFail(t *testing.T) {
-	n, got := setup(t)
-	n.Notify(context.Background(), received("PASS", "FAIL", rawEmail))
+	b, mem, _ := setup(t)
+	b.SES(context.Background(), received("PASS", "FAIL", rawEmail))
 
-	e := (*got)[0].Embeds[0]
-	if e.Color != colorWarn || len(e.Fields) != 3 {
-		t.Fatalf("embed %+v", e)
+	it := items(t, mem)[0]
+	if len(it.Fields) != 4 || it.Fields[3].Name != "DMARC" {
+		t.Fatalf("item %+v", it)
 	}
 }
 
 func TestDrops(t *testing.T) {
-	n, got := setup(t)
+	b, mem, got := setup(t)
 	ctx := context.Background()
 
-	n.Notify(ctx, received("FAIL", "PASS", rawEmail))
-	n.Notify(ctx, sns.Message{Message: "not json"})
-	n.Notify(ctx, sns.Message{Message: `{"notificationType":"AmazonSnsSubscriptionSucceeded"}`})
+	b.SES(ctx, received("FAIL", "PASS", rawEmail))
+	b.SES(ctx, sns.Message{Message: "not json"})
+	b.SES(ctx, sns.Message{Message: `{"notificationType":"AmazonSnsSubscriptionSucceeded"}`})
 
-	if len(*got) != 0 {
-		t.Fatalf("posted %d drops", len(*got))
+	if len(*got) != 0 || len(items(t, mem)) != 0 {
+		t.Fatalf("kept %d drops, posted %d", len(items(t, mem)), len(*got))
 	}
 }
 
+// TestRateLimit checks that the limit stops the notices, not the items.
 func TestRateLimit(t *testing.T) {
-	n, got := setup(t)
+	b, mem, got := setup(t)
 
 	for range rateBurst + 5 {
-		n.Notify(context.Background(), received("PASS", "PASS", rawEmail))
+		b.SES(context.Background(), received("PASS", "PASS", rawEmail))
 	}
 
 	if len(*got) != rateBurst {
 		t.Fatalf("posts %d, want %d", len(*got), rateBurst)
 	}
+
+	if n := len(items(t, mem)); n != rateBurst+5 {
+		t.Fatalf("items %d, want %d", n, rateBurst+5)
+	}
+}
+
+// TestNoWebhook checks that the inbox keeps the items with no Discord.
+func TestNoWebhook(t *testing.T) {
+	b, mem, got := setup(t)
+	b.WebhookURL = ""
+	b.SES(context.Background(), received("PASS", "PASS", rawEmail))
+
+	if len(*got) != 0 || len(items(t, mem)) != 1 {
+		t.Fatalf("posts %d, items %d", len(*got), len(items(t, mem)))
+	}
 }
 
 func TestBounceMasked(t *testing.T) {
-	n, got := setup(t)
-	n.Notify(
+	b, mem, got := setup(t)
+	b.SES(
 		context.Background(),
 		sns.Message{Message: `{"eventType":"Bounce","bounce":{"bounceType":"Permanent",` +
 			`"bouncedRecipients":[{"emailAddress":"ada@example.com"}]}}`},
 	)
-	n.Notify(context.Background(), sns.Message{Message: `{"eventType":"Complaint","complaint":{` +
+	b.SES(context.Background(), sns.Message{Message: `{"eventType":"Complaint","complaint":{` +
 		`"complainedRecipients":[{"emailAddress":"bob@example.com"}]}}`})
 
 	if len(*got) != 2 {
 		t.Fatalf("posts %d", len(*got))
 	}
 
-	for _, p := range *got {
-		d := p.Embeds[0].Description
-		if strings.Contains(d, "ada@") || strings.Contains(d, "bob@") ||
-			!strings.Contains(d, "***@example.com") {
-			t.Fatalf("address not masked: %q", d)
+	for _, it := range items(t, mem) {
+		if strings.Contains(it.Body, "ada@") || strings.Contains(it.Body, "bob@") ||
+			!strings.Contains(it.Body, "***@example.com") {
+			t.Fatalf("address not masked: %q", it.Body)
 		}
+	}
+
+	if k := (*got)[0].Embeds[0].Title; k != "↩️ Login email bounced #1" {
+		t.Fatalf("bounce notice %q", k)
 	}
 }
 

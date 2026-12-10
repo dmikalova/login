@@ -434,3 +434,82 @@ table "page_views" {
     columns = [column.day, column.visitor, column.site, column.path]
   }
 }
+
+# The inbox of the admin hub: the feedback of the sites, the email to
+# support@keyforge.cards, and the bounces and complaints of the login email.
+# The account of a follow-up goes to NULL when the account is deleted.
+# Cleanup deletes an item one year after an admin resolves it.
+table "inbox_items" {
+  schema = schema.login
+
+  column "id" {
+    type = bigint
+    null = false
+    identity {
+      generated = ALWAYS
+    }
+  }
+  column "kind" {
+    type = text
+    null = false
+  }
+  column "site" {
+    type    = text
+    null    = false
+    default = ""
+  }
+  column "title" {
+    type = text
+    null = false
+  }
+  column "body" {
+    type    = text
+    null    = false
+    default = ""
+  }
+  column "fields" {
+    type    = jsonb
+    null    = false
+    default = "[]"
+  }
+  column "account_id" {
+    type = uuid
+    null = true
+  }
+  column "follow_up" {
+    type    = text
+    null    = false
+    default = ""
+  }
+  column "created_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+  column "resolved_at" {
+    type = timestamptz
+    null = true
+  }
+  column "resolved_by" {
+    type = uuid
+    null = true
+  }
+
+  primary_key {
+    columns = [column.id]
+  }
+
+  foreign_key "inbox_items_account_fk" {
+    columns     = [column.account_id]
+    ref_columns = [table.users.column.id]
+    on_delete   = SET_NULL
+  }
+
+  index "inbox_items_created_idx" {
+    columns = [column.created_at]
+  }
+
+  index "inbox_items_account_idx" {
+    columns = [column.account_id]
+  }
+}

@@ -34,13 +34,15 @@ func TestLoadMinimal(t *testing.T) {
 		t.Fatal("a provider is on without its secrets")
 	}
 
-	if len(cfg.Missing()) != 6 || cfg.BaseURL != DefaultBaseURL ||
+	if len(cfg.Missing()) != 8 || cfg.BaseURL != DefaultBaseURL ||
 		cfg.CookieDomain != "keyforge.cards" {
 		t.Fatalf("cfg %+v", cfg)
 	}
 }
 
 func TestLoadFull(t *testing.T) {
+	t.Setenv("INBOX_SENDERS", "Site-Run@example.iam.gserviceaccount.com, other@example.com")
+
 	kek := strings.Repeat("k", 40)
 	cfg, err := Load(
 		write(t, `{"DATABASE_URL_TRANSACTION":"postgres://x","KEY_ENCRYPTION_KEY":"`+kek+`",
@@ -63,6 +65,11 @@ func TestLoadFull(t *testing.T) {
 
 	if len(cfg.Admins) != 2 || cfg.Admins[0] != "aaaa" {
 		t.Fatalf("admins %v", cfg.Admins)
+	}
+
+	if !cfg.FeedbackReady() || len(cfg.InboxSenders) != 2 ||
+		cfg.InboxSenders[0] != "site-run@example.iam.gserviceaccount.com" {
+		t.Fatalf("inbox senders %v", cfg.InboxSenders)
 	}
 }
 

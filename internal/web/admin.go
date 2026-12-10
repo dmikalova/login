@@ -1,7 +1,9 @@
 package web
 
 import (
+	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	kfui "github.com/dmikalova/keyforge-ui"
@@ -70,6 +72,15 @@ type AdminView struct {
 	// Traffic is the report of the page views of TrafficDays days.
 	Traffic     visits.Report
 	TrafficDays int
+
+	// InboxOpen is the number of open inbox items, for the menu.
+	InboxOpen int
+	// InboxShow is the filter of the inbox list: "open", "resolved" or
+	// "all".
+	InboxShow string
+	Inbox     []InboxRow
+	// Item is the inbox item of the item page, or nil for the list.
+	Item *InboxRow
 }
 
 // maxVisitors is the most visitors of a day of the report, for the bars.
@@ -164,4 +175,78 @@ func themeRows() []ThemeRow {
 	}
 
 	return rows
+}
+
+// Field is one labeled value of an inbox item.
+type Field struct {
+	Name  string
+	Value string
+}
+
+// InboxRow is one item of the admin inbox.
+type InboxRow struct {
+	ID    string
+	Kind  string
+	Site  string
+	Title string
+	Body  string
+	// Fields are the page, the sender and the other values of the item.
+	Fields []Field
+	// AccountID and FollowUp are the reader who asks for a follow-up.
+	AccountID  string
+	FollowUp   string
+	CreatedAt  time.Time
+	ResolvedAt time.Time
+	ResolvedBy string
+}
+
+// Resolved reports whether an admin resolved the item.
+func (r InboxRow) Resolved() bool { return !r.ResolvedAt.IsZero() }
+
+// kindLabels are the names of the item kinds.
+var kindLabels = map[string]string{
+	"feedback":  "Feedback",
+	"email":     "Email",
+	"bounce":    "Bounce",
+	"complaint": "Complaint",
+	"event":     "SES event",
+}
+
+// KindLabel returns the name of the kind of the item.
+func (r InboxRow) KindLabel() string {
+	if l, ok := kindLabels[r.Kind]; ok {
+		return l
+	}
+
+	return r.Kind
+}
+
+// followUpLabels are the names of the follow-up channels.
+var followUpLabels = map[string]string{"email": "Email", "discord": "Discord"}
+
+// FollowUpLabel returns the name of the follow-up channel.
+func (r InboxRow) FollowUpLabel() string {
+	if l, ok := followUpLabels[r.FollowUp]; ok {
+		return l
+	}
+
+	return r.FollowUp
+}
+
+// inboxFilters are the filters of the inbox list, in the menu order.
+var inboxFilters = []struct{ Show, Label string }{
+	{"open", "Open"},
+	{"resolved", "Resolved"},
+	{"all", "All"},
+}
+
+// utc formats a time for the admin pages.
+func utc(t time.Time) string { return t.UTC().Format("2006-01-02 15:04") }
+
+// IsLink reports whether the value of the field is an https URL, such as
+// the page of a feedback message.
+func (f Field) IsLink() bool {
+	u, err := url.Parse(f.Value)
+
+	return err == nil && u.Scheme == "https" && u.Host != "" && !strings.ContainsAny(f.Value, " \n")
 }

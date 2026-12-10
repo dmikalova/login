@@ -68,8 +68,12 @@ type Config struct {
 
 	// SNSTopicARNs are the SNS topics that may post to the inbox endpoint.
 	SNSTopicARNs []string
-	// InboxWebhookURL is the Discord webhook of the inbox.
+	// InboxWebhookURL is the Discord webhook of the inbox notices.
 	InboxWebhookURL string
+	// InboxSenders are the service account emails of the sites that may
+	// post feedback to the inbox. They are not secret: INBOX_SENDERS in the
+	// environment.
+	InboxSenders []string
 
 	BaseURL      string
 	AdminHost    string
@@ -129,6 +133,7 @@ func Load(path string) (Config, error) {
 		Admins:              splitList(s.AdminUserIDs),
 		SNSTopicARNs:        splitFields(s.SNSTopicARNs),
 		InboxWebhookURL:     strings.TrimSpace(s.InboxWebhookURL),
+		InboxSenders:        splitList(os.Getenv("INBOX_SENDERS")),
 		SESRegion:           env("SES_REGION", DefaultSESRegion),
 		SESConfigSet:        env("SES_CONFIGURATION_SET", DefaultSESConfigSet),
 		MailFrom:            env("MAIL_FROM", DefaultMailFrom),
@@ -209,10 +214,11 @@ func (c Config) EmailReady() bool {
 	return c.SignInReady() && c.SESRoleARN != ""
 }
 
-// InboxReady reports whether the SNS inbox endpoint is on.
-func (c Config) InboxReady() bool {
-	return len(c.SNSTopicARNs) > 0 && c.InboxWebhookURL != ""
-}
+// InboxReady reports whether the SNS hook of the support email is on.
+func (c Config) InboxReady() bool { return len(c.SNSTopicARNs) > 0 }
+
+// FeedbackReady reports whether the feedback hook of the sites is on.
+func (c Config) FeedbackReady() bool { return len(c.InboxSenders) > 0 }
 
 // Missing lists what each off provider needs, for the start-up warnings.
 // It names config keys only, never values.
@@ -236,7 +242,15 @@ func (c Config) Missing() []string {
 	}
 
 	if !c.InboxReady() {
-		out = append(out, "SNS_TOPIC_ARNS and INBOX_WEBHOOK_URL: the support inbox is off")
+		out = append(out, "SNS_TOPIC_ARNS: the support email does not reach the inbox")
+	}
+
+	if !c.FeedbackReady() {
+		out = append(out, "INBOX_SENDERS: the sites cannot post feedback to the inbox")
+	}
+
+	if c.InboxWebhookURL == "" {
+		out = append(out, "INBOX_WEBHOOK_URL: no Discord notice of a new inbox item")
 	}
 
 	if len(c.Admins) == 0 {

@@ -23,6 +23,7 @@ import (
 	"github.com/dmikalova/login/internal/oauth"
 	"github.com/dmikalova/login/internal/pow"
 	"github.com/dmikalova/login/internal/seal"
+	"github.com/dmikalova/login/internal/sns"
 	"github.com/dmikalova/login/internal/store"
 	"github.com/dmikalova/login/internal/visits"
 	"github.com/dmikalova/login/internal/web"
@@ -53,6 +54,9 @@ type Options struct {
 	// Hook serves the signed SNS deliveries of the support inbox on the
 	// admin host. Nil turns the route off.
 	Hook http.Handler
+	// FeedbackHook serves the feedback posts of the sites on the admin
+	// host (package inbox). Nil turns the route off.
+	FeedbackHook http.Handler
 }
 
 // Server serves the routes.
@@ -245,7 +249,14 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 			h.Set("Cache-Control", "no-store")
 		}
 
-		r.Body = http.MaxBytesReader(w, r.Body, 32<<10)
+		// An SNS message holds the whole email, up to 256 KiB. Each other
+		// request is small.
+		limit := int64(32 << 10)
+		if r.URL.Path == "/hooks/sns" {
+			limit = sns.MaxBody
+		}
+
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		next.ServeHTTP(w, r)
 	})
 }

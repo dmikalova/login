@@ -196,6 +196,7 @@ type Export struct {
 	Identities []ExportIdentity `json:"identities"`
 	Sessions   []ExportSession  `json:"sessions"`
 	Audit      []ExportAudit    `json:"audit_log"`
+	Feedback   []ExportFeedback `json:"feedback"`
 	Notes      []string         `json:"notes"`
 }
 
@@ -229,6 +230,14 @@ type ExportSession struct {
 	RevokedAt  *time.Time `json:"revoked_at,omitempty"`
 }
 
+// ExportFeedback is one feedback message with a follow-up to the user.
+type ExportFeedback struct {
+	At       time.Time `json:"at"`
+	Site     string    `json:"site"`
+	Message  string    `json:"message"`
+	FollowUp string    `json:"follow_up"`
+}
+
 // ExportAudit is one audit entry about the user.
 type ExportAudit struct {
 	At     time.Time `json:"at"`
@@ -252,6 +261,11 @@ func (s *Service) Export(ctx context.Context, userID string) (Export, error) {
 		return Export{}, err
 	}
 
+	feedback, err := s.Store.InboxItemsFor(ctx, userID)
+	if err != nil {
+		return Export{}, err
+	}
+
 	u := p.User
 	out := Export{
 		ExportedAt: s.now().UTC(),
@@ -262,6 +276,7 @@ func (s *Service) Export(ctx context.Context, userID string) (Export, error) {
 		Identities: []ExportIdentity{},
 		Sessions:   []ExportSession{},
 		Audit:      []ExportAudit{},
+		Feedback:   []ExportFeedback{},
 		Notes: []string{
 			"The service keeps refresh tokens and email links only as hashes. They are not in this export.",
 			"Game progress is in the browser (localStorage) of each site, not on the server.",
@@ -297,6 +312,12 @@ func (s *Service) Export(ctx context.Context, userID string) (Export, error) {
 
 	for _, a := range audit {
 		out.Audit = append(out.Audit, ExportAudit{At: a.At, Action: a.Action})
+	}
+
+	for _, f := range feedback {
+		out.Feedback = append(out.Feedback, ExportFeedback{
+			At: f.CreatedAt, Site: f.Site, Message: f.Body, FollowUp: f.FollowUp,
+		})
 	}
 
 	return out, nil

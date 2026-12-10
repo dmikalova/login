@@ -23,6 +23,7 @@ type Memory struct {
 	counts     map[string]DailyCount
 	salts      map[string][]byte
 	views      map[viewKey]PageView
+	inbox      []InboxItem
 }
 
 // viewKey is the primary key of a page_views row.
@@ -259,6 +260,12 @@ func (m *Memory) DeleteUser(_ context.Context, id string) error {
 	for k, e := range m.email {
 		if e.t.LinkUserID == id || slices.Contains(emails, e.t.Email) {
 			delete(m.email, k)
+		}
+	}
+
+	for i, it := range m.inbox {
+		if it.AccountID == id {
+			m.inbox[i].AccountID = ""
 		}
 	}
 
@@ -634,6 +641,10 @@ func (m *Memory) Cleanup(_ context.Context, now time.Time) error {
 			delete(m.views, k)
 		}
 	}
+
+	m.inbox = slices.DeleteFunc(m.inbox, func(it InboxItem) bool {
+		return it.Resolved() && it.ResolvedAt.Before(now.Add(-InboxRetention))
+	})
 
 	return nil
 }
