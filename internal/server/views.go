@@ -10,6 +10,7 @@ import (
 	"github.com/dmikalova/mklv-ui/ratelimit"
 
 	"github.com/dmikalova/login/client"
+	"github.com/dmikalova/login/internal/queryerrors"
 	"github.com/dmikalova/login/internal/store"
 	"github.com/dmikalova/login/internal/visits"
 	"github.com/dmikalova/login/internal/web"
@@ -115,8 +116,9 @@ func (s *Server) viewSite(origin string) (string, bool) {
 
 // The period and the size of the Traffic page.
 const (
-	trafficDays  = 30
-	trafficPages = 50
+	trafficDays   = 30
+	trafficPages  = 50
+	trafficErrors = 30
 )
 
 // adminTraffic shows the page views of the sites. The rows hold only daily
@@ -134,5 +136,14 @@ func (s *Server) adminTraffic(w http.ResponseWriter, r *http.Request) {
 
 	v.Traffic = visits.NewReport(rows, trafficDays, trafficPages)
 	v.TrafficDays = trafficDays
+
+	errs, err := s.svc.Store.QueryErrors(r.Context(), since)
+	if err != nil {
+		s.fail(w, r, "read the search errors", err)
+
+		return
+	}
+
+	v.QueryErrors = queryerrors.Top(errs, trafficErrors)
 	s.render(w, r, http.StatusOK, web.AdminPage(v))
 }

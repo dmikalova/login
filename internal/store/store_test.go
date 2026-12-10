@@ -32,7 +32,7 @@ func stores(t *testing.T) map[string]Store {
 
 		t.Cleanup(p.Close)
 
-		for _, table := range []string{"users", "email_tokens", "pow_spent", "signing_keys", "audit_log", "daily_counts", "visit_salts", "page_views", "inbox_items"} {
+		for _, table := range []string{"users", "email_tokens", "pow_spent", "signing_keys", "audit_log", "daily_counts", "visit_salts", "page_views", "query_errors", "inbox_items"} {
 			if _, err := p.pool.Exec(context.Background(), "DELETE FROM login."+table); err != nil {
 				t.Fatal(err)
 			}

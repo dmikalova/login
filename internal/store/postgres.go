@@ -838,6 +838,10 @@ func (p *Postgres) Cleanup(ctx context.Context, now time.Time) error {
 			`DELETE FROM login.page_views WHERE day < $1`,
 			Day(now.Add(-PageViewRetention)).Format(time.DateOnly),
 		},
+		{
+			`DELETE FROM login.query_errors WHERE day < $1`,
+			Day(now.Add(-QueryErrorRetention)).Format(time.DateOnly),
+		},
 		{`DELETE FROM login.inbox_items WHERE resolved_at < $1`, now.Add(-InboxRetention)},
 	}
 

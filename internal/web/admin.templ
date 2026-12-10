@@ -199,6 +199,28 @@ templ adminTraffic(v AdminView) {
 			</table>
 		</section>
 	}
+	<section class="panel">
+		<h2>Search errors</h2>
+		<p class="muted">The most common errors of the searches that people sent on the sites, in the same days. Live typing is not counted.</p>
+		if len(v.QueryErrors) == 0 {
+			<p class="muted">No search errors.</p>
+		} else {
+			<table>
+				<thead><tr><th>Site</th><th>Error</th><th>Field</th><th class="num">Count</th><th>Example</th></tr></thead>
+				<tbody>
+					for _, e := range v.QueryErrors {
+						<tr>
+							<td>{ e.Site }</td>
+							<td>{ e.Message }</td>
+							<td>{ e.Field }</td>
+							<td class="num">{ strconv.Itoa(e.Count) }</td>
+							<td><code>{ e.Example }</code></td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		}
+	</section>
 }
 
 templ adminUsers(v AdminView) {

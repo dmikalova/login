@@ -24,6 +24,7 @@ import (
 	"github.com/dmikalova/login/internal/keys"
 	"github.com/dmikalova/login/internal/mail"
 	"github.com/dmikalova/login/internal/oauth"
+	"github.com/dmikalova/login/internal/queryerrors"
 	"github.com/dmikalova/login/internal/seal"
 	"github.com/dmikalova/login/internal/server"
 	"github.com/dmikalova/login/internal/sns"
@@ -227,7 +228,7 @@ func serve(ctx context.Context, port string, h http.Handler, log *slog.Logger) e
 // setupInbox turns on the hooks of the admin inbox: the SNS hook of the
 // support email, and the feedback hook of the sites. Each one is off
 // without its config.
-func setupInbox(cfg config.Config, db inbox.Store, opts *server.Options, log *slog.Logger) {
+func setupInbox(cfg config.Config, db *store.Postgres, opts *server.Options, log *slog.Logger) {
 	adminURL := "https://" + cfg.AdminHost
 	if cfg.Dev {
 		adminURL = cfg.BaseURL + "/admin"
@@ -245,5 +246,9 @@ func setupInbox(cfg config.Config, db inbox.Store, opts *server.Options, log *sl
 			Audience: "https://" + cfg.AdminHost,
 			Allowed:  cfg.InboxSenders,
 		})
+		opts.QueryErrorsHook = queryerrors.Handler(&idtoken.Verifier{
+			Audience: "https://" + cfg.AdminHost,
+			Allowed:  cfg.InboxSenders,
+		}, db, time.Now, log)
 	}
 }

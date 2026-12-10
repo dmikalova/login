@@ -435,6 +435,45 @@ table "page_views" {
   }
 }
 
+# The search errors of the sites, a count for each error on each day. The
+# sites post them to /hooks/query-errors. Cleanup deletes a row after 90
+# days. The example is the last query with the error.
+table "query_errors" {
+  schema = schema.login
+
+  column "day" {
+    type = date
+    null = false
+  }
+  column "site" {
+    type = text
+    null = false
+  }
+  column "message" {
+    type = text
+    null = false
+  }
+  column "field" {
+    type    = text
+    null    = false
+    default = ""
+  }
+  column "count" {
+    type    = integer
+    null    = false
+    default = 0
+  }
+  column "example" {
+    type    = text
+    null    = false
+    default = ""
+  }
+
+  primary_key {
+    columns = [column.day, column.site, column.message, column.field]
+  }
+}
+
 # The inbox of the admin hub: the feedback of the sites, the email to
 # support@keyforge.cards, and the bounces and complaints of the login email.
 # The account of a follow-up goes to NULL when the account is deleted.

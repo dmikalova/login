@@ -46,12 +46,13 @@ func (s *Server) adminRoutes() http.Handler {
 
 	// SNS posts from AWS with no session. The hook accepts only messages
 	// that AWS signed for the allowed topics (package sns). The sites post
-	// feedback with the Google ID token of their service account (package
-	// idtoken). The rate limit stops a stranger from making the hooks fetch
+	// feedback and search error counts with the Google ID token of their
+	// service account (package idtoken). The rate limit stops a stranger from making the hooks fetch
 	// certificates or keys in a loop.
 	for path, h := range map[string]http.Handler{
-		"/hooks/sns":      s.o.Hook,
-		"/hooks/feedback": s.o.FeedbackHook,
+		"/hooks/sns":          s.o.Hook,
+		"/hooks/feedback":     s.o.FeedbackHook,
+		"/hooks/query-errors": s.o.QueryErrorsHook,
 	} {
 		if h == nil {
 			continue

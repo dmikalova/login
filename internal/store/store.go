@@ -219,6 +219,11 @@ type Store interface {
 	// PageViews returns the rows from the day of since on.
 	PageViews(ctx context.Context, since time.Time) ([]PageView, error)
 
+	// AddQueryErrors adds the counts of the search errors to their rows.
+	AddQueryErrors(ctx context.Context, errs []QueryError) error
+	// QueryErrors returns the rows from the day of since on.
+	QueryErrors(ctx context.Context, since time.Time) ([]QueryError, error)
+
 	// AddInboxItem stores an item and returns its ID. An AccountID that
 	// names no user is not stored.
 	AddInboxItem(ctx context.Context, it InboxItem) (int64, error)
@@ -236,7 +241,8 @@ type Store interface {
 	ResolveInboxItem(ctx context.Context, id int64, by string, at time.Time) error
 
 	// Cleanup deletes the expired tokens, challenges and sessions, the
-	// salts of the past days, the page views after PageViewRetention, and
+	// salts of the past days, the page views after PageViewRetention, the
+	// query errors after QueryErrorRetention, and
 	// the inbox items resolved before InboxRetention.
 	Cleanup(ctx context.Context, now time.Time) error
 }
@@ -269,6 +275,9 @@ const (
 	// PageViewRetention keeps the page views for a comparison with the
 	// same month of the year before.
 	PageViewRetention = 400 * 24 * time.Hour
+	// QueryErrorRetention keeps the search errors of the sites for a view
+	// of the last months.
+	QueryErrorRetention = 90 * 24 * time.Hour
 )
 
 // PageView is the views of one visitor on one page of one site on one day.

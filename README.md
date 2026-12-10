@@ -208,6 +208,18 @@ account ID. The item page links to the user lookup, which gives the address.
 An account delete clears the account ID of the item. The account export has
 the feedback with a follow-up.
 
+### Search errors of the sites
+
+The sites with a search post the counts of their search errors to
+`POST /hooks/query-errors` on the admin host. The post has the same Google ID
+token check as the feedback hook, with the same `INBOX_SENDERS`. A site
+counts only the searches that people send, not the live typing. The body is
+`{"site": "...", "errors": [{"message", "field", "count", "example"}]}`.
+
+The store keeps one row for each error on each day for 90 days. The Traffic
+page of the admin hub shows the 30 most common errors of the last 30 days.
+A row has no visitor data. The example is the last query with the error.
+
 ## Developing
 
 ```sh

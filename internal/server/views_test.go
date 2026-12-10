@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/dmikalova/login/internal/store"
 )
 
 const firefox = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:161.0) Gecko/20100101 Firefox/161.0"
@@ -140,9 +142,22 @@ func TestViewsSkipAdmins(t *testing.T) {
 
 	b.signIn("https://keyforge.cards/")
 
+	// The Traffic page shows the search errors that the sites posted.
+	if err := h.store.AddQueryErrors(context.Background(), []store.QueryError{{
+		Day: t0, Site: "decks.keyforge.cards", Message: "unknown field hosue", Count: 4,
+		Example: "hosue:dis",
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
 	w := adminRequest(b, "/traffic", http.MethodGet, nil)
 	if w.Code != http.StatusOK ||
 		!bytes.Contains(w.Body.Bytes(), []byte("chains.keyforge.cards/")) {
 		t.Fatalf("traffic: %d %s", w.Code, w.Body.String())
+	}
+
+	if !bytes.Contains(w.Body.Bytes(), []byte("unknown field hosue")) ||
+		!bytes.Contains(w.Body.Bytes(), []byte("hosue:dis")) {
+		t.Fatalf("traffic has no search errors: %s", w.Body.String())
 	}
 }

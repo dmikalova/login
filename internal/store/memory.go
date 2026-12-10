@@ -23,6 +23,7 @@ type Memory struct {
 	counts     map[string]DailyCount
 	salts      map[string][]byte
 	views      map[viewKey]PageView
+	qerrs      map[qerrKey]QueryError
 	inbox      []InboxItem
 }
 
@@ -56,6 +57,7 @@ func NewMemory() *Memory {
 		counts:     map[string]DailyCount{},
 		salts:      map[string][]byte{},
 		views:      map[viewKey]PageView{},
+		qerrs:      map[qerrKey]QueryError{},
 	}
 }
 
@@ -641,6 +643,8 @@ func (m *Memory) Cleanup(_ context.Context, now time.Time) error {
 			delete(m.views, k)
 		}
 	}
+
+	m.cleanupQueryErrors(now)
 
 	m.inbox = slices.DeleteFunc(m.inbox, func(it InboxItem) bool {
 		return it.Resolved() && it.ResolvedAt.Before(now.Add(-InboxRetention))

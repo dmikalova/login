@@ -57,6 +57,9 @@ type Options struct {
 	// FeedbackHook serves the feedback posts of the sites on the admin
 	// host (package inbox). Nil turns the route off.
 	FeedbackHook http.Handler
+	// QueryErrorsHook serves the search error counts of the sites on the
+	// admin host (package queryerrors). Nil turns the route off.
+	QueryErrorsHook http.Handler
 }
 
 // Server serves the routes.

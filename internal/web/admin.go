@@ -9,6 +9,7 @@ import (
 	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/mklv-ui/theme"
 
+	"github.com/dmikalova/login/internal/queryerrors"
 	"github.com/dmikalova/login/internal/visits"
 )
 
@@ -72,6 +73,9 @@ type AdminView struct {
 	// Traffic is the report of the page views of TrafficDays days.
 	Traffic     visits.Report
 	TrafficDays int
+	// QueryErrors are the most common search errors of the sites in the
+	// TrafficDays days.
+	QueryErrors []queryerrors.Total
 
 	// InboxOpen is the number of open inbox items, for the menu.
 	InboxOpen int
