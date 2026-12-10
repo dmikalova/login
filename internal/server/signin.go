@@ -25,6 +25,14 @@ const (
 
 func (s *Server) signInPage(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
+
+	// The page is only for a sign-in. A reauth asks a signed-in user again.
+	if q.Get("reauth") != "1" && s.meOf(r) != nil {
+		http.Redirect(w, r, s.o.Returns.Pick(q.Get("return")), http.StatusSeeOther)
+
+		return
+	}
+
 	s.render(
 		w,
 		r,
