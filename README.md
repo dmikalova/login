@@ -140,13 +140,19 @@ without its keys is off: its button does not show, and the log has a warning.
 | `KEY_ENCRYPTION_KEY`                           | Seals the signing keys; needed for sign-in   |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`     | Google sign-in                               |
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`   | Discord sign-in                              |
-| `SES_ACCESS_KEY_ID`, `SES_SECRET_ACCESS_KEY`   | Email sign-in                                |
+| `SES_ROLE_ARN`                                 | Email sign-in: the AWS role that may send    |
 | `ADMIN_USER_IDS`                               | The admins, comma-separated user IDs         |
 
 Environment: `BASE_URL`, `ADMIN_HOST`, `COOKIE_DOMAIN`, `RETURN_HOSTS`
 (extra exact hosts), `SES_REGION`, `MAIL_FROM`, `SES_CONFIGURATION_SET`,
 `DATASET_URL`, `PORT` and `DEV=true` (localhost return URLs, host-only
 cookies, the hub also at `/admin`).
+
+The service has no AWS key. For email, it gets a Google ID token of its
+service account from the Cloud Run metadata server, with the audience
+`sts.amazonaws.com`. AWS STS trades the token for short-lived credentials of
+the role in `SES_ROLE_ARN`. The role trusts only this service account
+(infrastructure ADR 0011). Email sign-in does not work outside Cloud Run.
 
 ## Developing
 

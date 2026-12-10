@@ -15,13 +15,20 @@ tmp/setup-wizard.sh
 Set `INFRA=/path/to/infrastructure` if the infrastructure repo is not next
 to this repo.
 
+## How the service reaches AWS
+
+The service has no AWS key. It sends the email through Amazon SES with the
+role `service/login-ses`. The role trusts the Google ID token of the
+service account `login-run` (infrastructure ADR 0012). The OpenTofu stacks
+reach AWS the same way, as the service account `tofu-ci`.
+
 ## Why the infrastructure change is on a branch
 
-CI applies the infrastructure repo on each push to main. The AWS stack needs
-`secrets/aws.sops.json`, and the login stack needs the new keys. Before
-those files exist, an apply fails. So the change waits on the `login-aws`
-branch until step 9. The usual rule is to push to main; this branch is the
-one exception.
+CI applies the infrastructure repo on each push to main. The AWS stacks
+need the account ID in `secrets/aws.sops.json`, and the first apply needs a
+key of the admin user. Before those values exist, an apply fails. So the
+change waits on the `aws-wif` branch. It has 4 commits, and each one goes to
+main alone (step 8).
 
 ## What works before the setup
 
@@ -31,16 +38,16 @@ yet. Each provider turns on when its keys arrive.
 
 ## Steps
 
-1. **Check the tools.** You need `sops`, `jq`, `git` and `gh`, and the age
-   key (infrastructure README). `sops decrypt secrets/discord.sops.json`
-   must work.
+1. **Check the tools.** You need `sops`, `jq`, `git`, `gh` and `gcloud`.
+   Run `gcloud auth application-default login`. Then
+   `sops decrypt secrets/discord.sops.json` must work. Open a new terminal
+   if the shell still sets `SOPS_AGE_RECIPIENTS`: that variable wins over
+   the KMS key in `.sops.yaml`.
 
-2. **Make the AWS key for OpenTofu.** In the AWS IAM console, make the user
-   `tofu-infrastructure` with no console access. Attach
-   `AmazonSESFullAccess`, `AmazonSNSFullAccess` and `IAMFullAccess`. Make an
-   access key for "Application running outside AWS". Write
-   `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` to
-   `secrets/aws.sops.json`.
+2. **Write the AWS values.** Write the 12-digit `AWS_ACCOUNT_ID` and a key
+   of the admin user `dmikalova` (`AWS_ACCESS_KEY_ID`,
+   `AWS_SECRET_ACCESS_KEY`) to `secrets/aws.sops.json`. Only the first
+   apply uses the key. Step 9 removes it.
 
 3. **Set the Google OAuth client.** In Google Auth Platform → Clients, open
    the Web client of the old login, or make one. Add the redirect URI
@@ -61,18 +68,27 @@ yet. Each provider turns on when its keys arrive.
    `LOGIN_DISCORD_CLIENT_ID` and `LOGIN_DISCORD_CLIENT_SECRET` to
    `secrets/discord.sops.json`.
 
-6. **Make the empty admin list.** Write `ADMIN_USER_IDS` with an empty
-   value to `secrets/login.sops.json`.
+6. **Check the admin list.** `secrets/login.sops.json` has
+   `ADMIN_USER_IDS` with an empty value. Step 12 fills it.
 
-7. **Commit the secret files to the `login-aws` branch** of the
-   infrastructure repo, and push the branch.
+7. **Commit the secret files to main**, push, and watch the CI run. No
+   stack on main reads the new keys yet.
 
-8. **Plan.** Run `terramate generate`, then `tofu init && tofu plan` in
-   `aws/ses` and in `gcp/apps/login`.
+8. **Land the `aws-wif` branch, one commit per apply.** Rebase it on main.
+   Push each commit to main alone, and wait for its CI run before the next:
+   1. The AWS baseline: it imports the admin user and makes the role
+      `tofu-ci`, with the static key.
+   2. The baseline assumes `tofu-ci`, and the backups bucket is imported.
+   3. SES, its DNS records and the role `service/login-ses`; the new
+      config of the login service and the host admin.keyforge.cards.
+      login.mklv.tech goes.
+   4. The static key path goes from the AWS provider.
 
-9. **Merge.** Rebase `login-aws` on main, fast-forward main, push, and watch
-   the CI run. CI makes the SES domain, the DNS records, the IAM user and
-   the `login-ses` secret, and rolls the login service with the new config.
+   If a run fails, revert that commit on main, then fix it.
+
+9. **Remove the bootstrap key.** Remove `AWS_ACCESS_KEY_ID` and
+   `AWS_SECRET_ACCESS_KEY` from `secrets/aws.sops.json` and push. In the
+   IAM console, deactivate the key, then delete it.
 
 10. **Ask for SES production access.** In the SES console (us-west-2), check
     that `mail.keyforge.cards` is verified. Then use "Request production

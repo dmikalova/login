@@ -57,11 +57,12 @@ type Config struct {
 	DiscordClientID     string
 	DiscordClientSecret string
 
-	SESAccessKeyID     string
-	SESSecretAccessKey string
-	SESRegion          string
-	SESConfigSet       string
-	MailFrom           string
+	// SESRoleARN is the AWS role that may send the login email. The
+	// service assumes it with the ID token of its service account.
+	SESRoleARN   string
+	SESRegion    string
+	SESConfigSet string
+	MailFrom     string
 
 	Admins []string
 
@@ -84,8 +85,7 @@ type secrets struct {
 	GoogleClientSecret     string `json:"GOOGLE_CLIENT_SECRET"`
 	DiscordClientID        string `json:"DISCORD_CLIENT_ID"`
 	DiscordClientSecret    string `json:"DISCORD_CLIENT_SECRET"`
-	SESAccessKeyID         string `json:"SES_ACCESS_KEY_ID"`
-	SESSecretAccessKey     string `json:"SES_SECRET_ACCESS_KEY"`
+	SESRoleARN             string `json:"SES_ROLE_ARN"`
 	AdminUserIDs           string `json:"ADMIN_USER_IDS"`
 }
 
@@ -118,8 +118,7 @@ func Load(path string) (Config, error) {
 		GoogleClientSecret:  strings.TrimSpace(s.GoogleClientSecret),
 		DiscordClientID:     strings.TrimSpace(s.DiscordClientID),
 		DiscordClientSecret: strings.TrimSpace(s.DiscordClientSecret),
-		SESAccessKeyID:      strings.TrimSpace(s.SESAccessKeyID),
-		SESSecretAccessKey:  strings.TrimSpace(s.SESSecretAccessKey),
+		SESRoleARN:          strings.TrimSpace(s.SESRoleARN),
 		Admins:              splitList(s.AdminUserIDs),
 		SESRegion:           env("SES_REGION", DefaultSESRegion),
 		SESConfigSet:        env("SES_CONFIGURATION_SET", DefaultSESConfigSet),
@@ -191,7 +190,7 @@ func (c Config) DiscordReady() bool {
 
 // EmailReady reports whether email sign-in is configured.
 func (c Config) EmailReady() bool {
-	return c.SignInReady() && c.SESAccessKeyID != "" && c.SESSecretAccessKey != ""
+	return c.SignInReady() && c.SESRoleARN != ""
 }
 
 // Missing lists what each off provider needs, for the start-up warnings.
@@ -212,7 +211,7 @@ func (c Config) Missing() []string {
 	}
 
 	if !c.EmailReady() {
-		out = append(out, "SES_ACCESS_KEY_ID and SES_SECRET_ACCESS_KEY: email sign-in is off")
+		out = append(out, "SES_ROLE_ARN: email sign-in is off")
 	}
 
 	if len(c.Admins) == 0 {

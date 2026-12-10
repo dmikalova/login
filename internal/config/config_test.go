@@ -45,7 +45,7 @@ func TestLoadFull(t *testing.T) {
 	cfg, err := Load(
 		write(t, `{"DATABASE_URL_TRANSACTION":"postgres://x","KEY_ENCRYPTION_KEY":"`+kek+`",
 		"GOOGLE_CLIENT_ID":"g","GOOGLE_CLIENT_SECRET":"gs","DISCORD_CLIENT_ID":"d","DISCORD_CLIENT_SECRET":"ds",
-		"SES_ACCESS_KEY_ID":"a","SES_SECRET_ACCESS_KEY":"s","ADMIN_USER_IDS":"AAAA, bbbb"}`),
+		"SES_ROLE_ARN":"arn:aws:iam::000000000000:role/login-ses","ADMIN_USER_IDS":"AAAA, bbbb"}`),
 	)
 	if err != nil {
 		t.Fatal(err)

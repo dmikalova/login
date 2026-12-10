@@ -178,8 +178,10 @@ func setupSignIn(
 
 	if cfg.EmailReady() {
 		m, err := mail.New(mail.Config{
-			AccessKeyID: cfg.SESAccessKeyID, SecretAccessKey: cfg.SESSecretAccessKey,
-			Region: cfg.SESRegion, From: cfg.MailFrom, ConfigurationSet: cfg.SESConfigSet,
+			RoleARN:          cfg.SESRoleARN,
+			Region:           cfg.SESRegion,
+			From:             cfg.MailFrom,
+			ConfigurationSet: cfg.SESConfigSet,
 		})
 		if err != nil {
 			return err
