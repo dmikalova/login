@@ -11,20 +11,21 @@ import (
 
 // Memory is a Store in memory with the rules of Postgres. Tests use it.
 type Memory struct {
-	mu         sync.Mutex
-	users      map[string]User
-	identities map[string]Identity
-	sessions   map[string]Session
-	refresh    map[string]memRefresh
-	email      map[string]memEmail
-	challenges map[string]time.Time
-	keys       []SigningKey
-	audit      []AuditEntry
-	counts     map[string]DailyCount
-	salts      map[string][]byte
-	views      map[viewKey]PageView
-	qerrs      map[qerrKey]QueryError
-	inbox      []InboxItem
+	mu          sync.Mutex
+	users       map[string]User
+	identities  map[string]Identity
+	sessions    map[string]Session
+	refresh     map[string]memRefresh
+	email       map[string]memEmail
+	challenges  map[string]time.Time
+	keys        []SigningKey
+	audit       []AuditEntry
+	counts      map[string]DailyCount
+	salts       map[string][]byte
+	views       map[viewKey]PageView
+	qerrs       map[qerrKey]QueryError
+	siteDeletes map[siteDeleteKey]SiteDelete
+	inbox       []InboxItem
 }
 
 // viewKey is the primary key of a page_views row.
@@ -48,16 +49,17 @@ type memEmail struct {
 // NewMemory returns an empty Memory.
 func NewMemory() *Memory {
 	return &Memory{
-		users:      map[string]User{},
-		identities: map[string]Identity{},
-		sessions:   map[string]Session{},
-		refresh:    map[string]memRefresh{},
-		email:      map[string]memEmail{},
-		challenges: map[string]time.Time{},
-		counts:     map[string]DailyCount{},
-		salts:      map[string][]byte{},
-		views:      map[viewKey]PageView{},
-		qerrs:      map[qerrKey]QueryError{},
+		users:       map[string]User{},
+		identities:  map[string]Identity{},
+		sessions:    map[string]Session{},
+		refresh:     map[string]memRefresh{},
+		email:       map[string]memEmail{},
+		challenges:  map[string]time.Time{},
+		counts:      map[string]DailyCount{},
+		salts:       map[string][]byte{},
+		views:       map[viewKey]PageView{},
+		qerrs:       map[qerrKey]QueryError{},
+		siteDeletes: map[siteDeleteKey]SiteDelete{},
 	}
 }
 

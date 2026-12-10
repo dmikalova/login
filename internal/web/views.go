@@ -48,6 +48,8 @@ type MessageView struct {
 	// Link is an optional link back.
 	Link     string
 	LinkText string
+	// Note is an optional second paragraph, such as a pending step.
+	Note string
 }
 
 // EmailLandingView is the page of an email link. The link does not sign in

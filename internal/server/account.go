@@ -234,7 +234,8 @@ func (s *Server) accountDelete(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		if err := s.svc.Delete(r.Context(), c.Subject, c.Subject); err != nil {
+		pending, err := s.deleteAccount(r.Context(), c.Subject, c.Subject)
+		if err != nil {
 			s.fail(w, r, "delete an account", err)
 
 			return
@@ -244,6 +245,7 @@ func (s *Server) accountDelete(w http.ResponseWriter, r *http.Request) {
 		s.render(w, r, http.StatusOK, web.MessagePage(web.MessageView{
 			Title:    "Account deleted",
 			Message:  "Your account and its data are deleted. You are signed out everywhere.",
+			Note:     pendingNote(pending),
 			Link:     "https://keyforge.cards",
 			LinkText: "Back to keyforge.cards",
 		}, nil))
@@ -264,10 +266,12 @@ func (s *Server) sendExport(w http.ResponseWriter, r *http.Request, userID strin
 		return
 	}
 
+	full := fullExport{Export: ex, Sites: s.siteSections(r.Context(), userID)}
+
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Content-Disposition", `attachment; filename="keyforge-account.json"`)
 
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
-	_ = enc.Encode(ex)
+	_ = enc.Encode(full)
 }

@@ -128,6 +128,7 @@ var kindNames = map[string]string{
 	store.InboxBounce:    "↩️ Login email bounced",
 	store.InboxComplaint: "🚫 Login email marked as spam",
 	store.InboxEvent:     "⚠️ SES event",
+	store.InboxSiteData:  "🗑️ Site data delete failed",
 }
 
 // noticeEmbed is the notice of an item: the kind, the number, the title
@@ -230,4 +231,27 @@ func clip(s string, n int) string {
 	}
 
 	return string(r[:n-1]) + "…"
+}
+
+// SiteDeleteAlert stores an item for a delete of the data of a deleted
+// account on a site that keeps failing, and posts its notice. The item has
+// the user ID and the error, never other user data.
+func (b *Inbox) SiteDeleteAlert(ctx context.Context, d store.SiteDelete) {
+	it := store.InboxItem{
+		Kind:  store.InboxSiteData,
+		Site:  d.Site,
+		Title: "The delete of the data of a deleted account keeps failing",
+		Body: "The service tries again automatically. Make sure that the site is up " +
+			"and that it takes the ID token of the login service.",
+		Fields: []store.InboxField{
+			{Name: "User ID", Value: d.UserID},
+			{Name: "Failed tries", Value: strconv.Itoa(d.Attempts)},
+			{Name: "Next try", Value: d.NextAt.UTC().Format(time.RFC3339)},
+			{Name: "Last error", Value: d.LastError},
+		},
+	}
+
+	if _, err := b.Add(ctx, it); err != nil {
+		b.Log.Error("inbox: store the site delete alert", "error", err, "site", d.Site)
+	}
 }

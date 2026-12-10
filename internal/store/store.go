@@ -240,6 +240,18 @@ type Store interface {
 	// zero time opens the item again. An unknown item gives ErrNotFound.
 	ResolveInboxItem(ctx context.Context, id int64, by string, at time.Time) error
 
+	// AddSiteDeletes stores a pending delete of the data of a user on each
+	// site. A pending delete that exists stays as it is.
+	AddSiteDeletes(ctx context.Context, userID string, sites []string, now time.Time) error
+	// SiteDeletes returns at most limit pending deletes with a next try at
+	// or before due, the oldest next try first.
+	SiteDeletes(ctx context.Context, due time.Time, limit int) ([]SiteDelete, error)
+	// FinishSiteDelete removes a pending delete after the site confirms it.
+	FinishSiteDelete(ctx context.Context, userID, site string) error
+	// FailSiteDelete stores the attempts, the next try and the last error
+	// of a pending delete. An unknown one gives ErrNotFound.
+	FailSiteDelete(ctx context.Context, d SiteDelete) error
+
 	// Cleanup deletes the expired tokens, challenges and sessions, the
 	// salts of the past days, the page views after PageViewRetention, the
 	// query errors after QueryErrorRetention, and

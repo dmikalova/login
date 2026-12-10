@@ -3,8 +3,11 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/dmikalova/login/internal/sitedata"
 )
 
 func write(t *testing.T, body string) string {
@@ -34,7 +37,7 @@ func TestLoadMinimal(t *testing.T) {
 		t.Fatal("a provider is on without its secrets")
 	}
 
-	if len(cfg.Missing()) != 8 || cfg.BaseURL != DefaultBaseURL ||
+	if len(cfg.Missing()) != 9 || cfg.BaseURL != DefaultBaseURL ||
 		cfg.CookieDomain != "keyforge.cards" {
 		t.Fatalf("cfg %+v", cfg)
 	}
@@ -42,6 +45,10 @@ func TestLoadMinimal(t *testing.T) {
 
 func TestLoadFull(t *testing.T) {
 	t.Setenv("INBOX_SENDERS", "Site-Run@example.iam.gserviceaccount.com, other@example.com")
+	t.Setenv(
+		"ACCOUNT_DATA_SITES",
+		" Decks=https://decks.keyforge.cards/, games=http://localhost:8081",
+	)
 
 	kek := strings.Repeat("k", 40)
 	cfg, err := Load(
@@ -71,6 +78,14 @@ func TestLoadFull(t *testing.T) {
 		cfg.InboxSenders[0] != "site-run@example.iam.gserviceaccount.com" {
 		t.Fatalf("inbox senders %v", cfg.InboxSenders)
 	}
+
+	want := []sitedata.Site{
+		{Name: "decks", Origin: "https://decks.keyforge.cards"},
+		{Name: "games", Origin: "http://localhost:8081"},
+	}
+	if !slices.Equal(cfg.DataSites, want) {
+		t.Fatalf("data sites %v", cfg.DataSites)
+	}
 }
 
 func TestLoadErrors(t *testing.T) {
@@ -81,6 +96,16 @@ func TestLoadErrors(t *testing.T) {
 	if _, err := Load(write(t, `not json`)); err == nil {
 		t.Fatal("bad JSON accepted")
 	}
+
+	for _, bad := range []string{"decks", "decks=ftp://x", "=https://x", "a=https://x/path", "a=https://x,a=https://y"} {
+		t.Setenv("ACCOUNT_DATA_SITES", bad)
+
+		if _, err := Load(write(t, `{"DATABASE_URL_TRANSACTION":"x"}`)); err == nil {
+			t.Fatalf("data sites %q accepted", bad)
+		}
+	}
+
+	t.Setenv("ACCOUNT_DATA_SITES", "")
 
 	t.Setenv("BASE_URL", "http://login.keyforge.cards")
 

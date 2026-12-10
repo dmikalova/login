@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/dmikalova/login/client"
@@ -303,7 +304,7 @@ func (s *Server) adminDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err := s.svc.Delete(r.Context(), id, admin.ID)
+	pending, err := s.deleteAccount(r.Context(), id, admin.ID)
 
 	switch {
 	case errors.Is(err, store.ErrNotFound):
@@ -313,7 +314,9 @@ func (s *Server) adminDelete(w http.ResponseWriter, r *http.Request) {
 
 		return
 	default:
-		v.Notice = "The user is deleted and signed out everywhere."
+		v.Notice = strings.TrimSpace(
+			"The user is deleted and signed out everywhere. " + adminPendingNote(pending),
+		)
 	}
 
 	s.render(w, r, http.StatusOK, web.AdminPage(v))

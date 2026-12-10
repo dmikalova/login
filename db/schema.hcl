@@ -552,3 +552,49 @@ table "inbox_items" {
     columns = [column.account_id]
   }
 }
+
+# The deletes of the data of a deleted account on the sites that are not
+# done yet (ADR 0004). The service adds a row for each site before it
+# deletes the account, and removes the row when the site confirms the
+# delete. A failed try sets the next try. The user ID has no foreign key:
+# the user row is gone. The last error names no user data.
+table "site_deletes" {
+  schema = schema.login
+
+  column "user_id" {
+    type = uuid
+    null = false
+  }
+  column "site" {
+    type = text
+    null = false
+  }
+  column "created_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+  column "attempts" {
+    type    = integer
+    null    = false
+    default = 0
+  }
+  column "next_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+  column "last_error" {
+    type    = text
+    null    = false
+    default = ""
+  }
+
+  primary_key {
+    columns = [column.user_id, column.site]
+  }
+
+  index "site_deletes_next_idx" {
+    columns = [column.next_at]
+  }
+}

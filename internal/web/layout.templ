@@ -61,6 +61,9 @@ templ MessagePage(v MessageView, me *Me) {
 		<section class="panel">
 			<h1>{ v.Title }</h1>
 			<p>{ v.Message }</p>
+			if v.Note != "" {
+				<p class="notice" role="status">{ v.Note }</p>
+			}
 			if v.Link != "" {
 				<p><a class="button" href={ templ.SafeURL(v.Link) }>{ v.LinkText }</a></p>
 			}

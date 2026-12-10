@@ -3,7 +3,8 @@
 Conventions for this repository. The design is in
 `docs/adr/0001-go-login-with-own-sessions.md`. The page view counter is in
 `docs/adr/0002-count-page-views-without-cookies.md`. The admin inbox is in
-`docs/adr/0003-admin-inbox.md`.
+`docs/adr/0003-admin-inbox.md`. The export and the delete of the site data
+are in `docs/adr/0004-site-data-in-export-and-delete.md`.
 
 ## Validation
 
@@ -17,26 +18,27 @@ errors and Content Security Policy errors.
 
 ## Package layout
 
-| Path              | Role                                                         |
-| ----------------- | ------------------------------------------------------------ |
-| `client`          | The package that the sites import. Standard library only.    |
-| `cmd/login`       | The Cloud Run entrypoint                                     |
-| `internal/config` | Reading `/secrets/config.json` and the environment           |
-| `internal/store`  | The Store interface, Postgres, and Memory for tests          |
-| `internal/seal`   | The keys derived from the KEK: seal, open, MAC, token hash   |
-| `internal/keys`   | The signing keys: rotation, JWKS, signing                    |
-| `internal/auth`   | The account rules: sign-in, merge, link, sessions, email     |
-| `internal/oauth`  | Google (OIDC) and Discord (OAuth 2)                          |
-| `internal/pow`    | The proof-of-work challenge of the email form                |
-| `internal/mail`   | Amazon SES                                                   |
-| `internal/sns`    | Checks the AWS signature of SNS messages                     |
-| `internal/inbox`  | The admin inbox: the SES and feedback hooks, Discord notices |
-| `idtoken`         | Checks the service ID tokens. The sites import it too.       |
-| `internal/avatar` | The card art avatars and the crop rule                       |
-| `internal/visits` | The page view counter: daily keys, bot filter, report        |
-| `internal/server` | The routes of login.keyforge.cards and admin.keyforge.cards  |
-| `internal/web`    | templ pages and the embedded static files                    |
-| `db/schema.hcl`   | The Atlas schema that CI applies                             |
+| Path                | Role                                                         |
+| ------------------- | ------------------------------------------------------------ |
+| `client`            | The package that the sites import. Standard library only.    |
+| `cmd/login`         | The Cloud Run entrypoint                                     |
+| `internal/config`   | Reading `/secrets/config.json` and the environment           |
+| `internal/store`    | The Store interface, Postgres, and Memory for tests          |
+| `internal/seal`     | The keys derived from the KEK: seal, open, MAC, token hash   |
+| `internal/keys`     | The signing keys: rotation, JWKS, signing                    |
+| `internal/auth`     | The account rules: sign-in, merge, link, sessions, email     |
+| `internal/oauth`    | Google (OIDC) and Discord (OAuth 2)                          |
+| `internal/pow`      | The proof-of-work challenge of the email form                |
+| `internal/mail`     | Amazon SES                                                   |
+| `internal/sns`      | Checks the AWS signature of SNS messages                     |
+| `internal/inbox`    | The admin inbox: the SES and feedback hooks, Discord notices |
+| `internal/sitedata` | The export and the delete of the account data on the sites   |
+| `idtoken`           | Checks the service ID tokens. The sites import it too.       |
+| `internal/avatar`   | The card art avatars and the crop rule                       |
+| `internal/visits`   | The page view counter: daily keys, bot filter, report        |
+| `internal/server`   | The routes of login.keyforge.cards and admin.keyforge.cards  |
+| `internal/web`      | templ pages and the embedded static files                    |
+| `db/schema.hcl`     | The Atlas schema that CI applies                             |
 
 ## Rules
 
@@ -51,6 +53,9 @@ errors and Content Security Policy errors.
   start with any provider missing.
 - **Every admin action that reads or changes user data writes the audit
   log.**
+- **Every account delete goes through `Server.deleteAccount`.** It stores a
+  pending delete for each site before the account goes (ADR 0004). Do not
+  call `auth.Service.Delete` from a route.
 - **Exact return hosts only.** Add a host to `config.DefaultReturnHosts`; do
   not add a wildcard.
 - **No third-party resource on a page.** The Content Security Policy in

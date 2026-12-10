@@ -371,7 +371,7 @@ func AccountPage(v AccountView) templ.Component {
 					}
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "</section><section class=\"panel\"><h2>Your data</h2><p><a class=\"button\" href=\"/account/export\" download=\"keyforge-account.json\">Download my data (JSON)</a></p><p class=\"muted\">Game progress is in your browser on each site, not in your account.</p><p class=\"muted\">Your user ID: <code>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "</section><section class=\"panel\"><h2>Your data</h2><p><a class=\"button\" href=\"/account/export\" download=\"keyforge-account.json\">Download my data (JSON)</a></p><p class=\"muted\">The file also has the data that the sites keep for your account, such as your deck data on decks.keyforge.cards.</p><p class=\"muted\">Your user ID: <code>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -384,7 +384,7 @@ func AccountPage(v AccountView) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "</code></p></section><section class=\"panel\"><h2>Sessions</h2><div class=\"row\"><form method=\"post\" action=\"/logout\"><button type=\"submit\">Sign out</button></form><form method=\"post\" action=\"/logout-all\"><button type=\"submit\">Sign out everywhere</button></form></div></section><section class=\"panel danger\"><h2>Delete account</h2><p>This deletes your account and its data at once, and signs you out everywhere. You cannot undo it.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "</code></p></section><section class=\"panel\"><h2>Sessions</h2><div class=\"row\"><form method=\"post\" action=\"/logout\"><button type=\"submit\">Sign out</button></form><form method=\"post\" action=\"/logout-all\"><button type=\"submit\">Sign out everywhere</button></form></div></section><section class=\"panel danger\"><h2>Delete account</h2><p>This deletes your account and its data at once, with the data that the sites keep for your account, such as your deck data. It signs you out everywhere. You cannot undo it.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

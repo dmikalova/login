@@ -21,27 +21,27 @@ that need a person are in [docs/setup.md](docs/setup.md).
 
 login.keyforge.cards:
 
-| Route                        | Purpose                                              |
-| ---------------------------- | ---------------------------------------------------- |
-| `GET /?return=&reauth=1`     | Sign-in page                                         |
-| `POST /start/{provider}`     | Start a Google or Discord sign-in (or a link)        |
-| `GET /callback/{provider}`   | The provider comes back here                         |
-| `GET /pow/challenge`         | The proof-of-work challenge of the email form        |
-| `POST /email`                | Send a sign-in link                                  |
-| `GET /email/verify?t=`       | The page of the link (it does not use the token)     |
-| `POST /email/verify`         | Use the link                                         |
-| `POST /email/confirm`        | Confirm a link that opened in another browser        |
-| `GET /refresh?return=`       | New access token, then back to the site              |
-| `POST /refresh`              | New access token for a script (CORS, 204 or 401)     |
-| `GET /logout?return=`        | Sign-out page; `POST /logout` signs out              |
-| `POST /logout-all`           | Sign out everywhere                                  |
-| `GET /account`               | Account page; `POST /account/*` changes it           |
-| `GET /account/export`        | All the account data as JSON                         |
-| `GET /.well-known/jwks.json` | The public keys of the access tokens                 |
-| `POST /api/view`             | Count a page view of a site (ADR 0002)               |
-| `/api/*`                     | The JSON account API (see `internal/server/api.go`)  |
-| `GET /health`                | Liveness                                             |
-| `GET /version`               | The deployed revision                                |
+| Route                        | Purpose                                             |
+| ---------------------------- | --------------------------------------------------- |
+| `GET /?return=&reauth=1`     | Sign-in page                                        |
+| `POST /start/{provider}`     | Start a Google or Discord sign-in (or a link)       |
+| `GET /callback/{provider}`   | The provider comes back here                        |
+| `GET /pow/challenge`         | The proof-of-work challenge of the email form       |
+| `POST /email`                | Send a sign-in link                                 |
+| `GET /email/verify?t=`       | The page of the link (it does not use the token)    |
+| `POST /email/verify`         | Use the link                                        |
+| `POST /email/confirm`        | Confirm a link that opened in another browser       |
+| `GET /refresh?return=`       | New access token, then back to the site             |
+| `POST /refresh`              | New access token for a script (CORS, 204 or 401)    |
+| `GET /logout?return=`        | Sign-out page; `POST /logout` signs out             |
+| `POST /logout-all`           | Sign out everywhere                                 |
+| `GET /account`               | Account page; `POST /account/*` changes it          |
+| `GET /account/export`        | All the account data as JSON, with the site data    |
+| `GET /.well-known/jwks.json` | The public keys of the access tokens                |
+| `POST /api/view`             | Count a page view of a site (ADR 0002)              |
+| `/api/*`                     | The JSON account API (see `internal/server/api.go`) |
+| `GET /health`                | Liveness                                            |
+| `GET /version`               | The deployed revision                               |
 
 admin.keyforge.cards: overview (accounts, sign-ins per provider per day, the
 site status panel), the page view counts of the sites (Traffic, ADR 0002),
@@ -135,17 +135,17 @@ dialog calls the JSON API of the login service with
 Cloud Run mounts the secrets as JSON at `/secrets/config.json`. A provider
 without its keys is off: its button does not show, and the log has a warning.
 
-| Key                                            | Use                                          |
-| ---------------------------------------------- | -------------------------------------------- |
-| `DATABASE_URL_TRANSACTION`                     | The app (transaction pooler). Required.      |
-| `DATABASE_URL_SESSION`                         | CI applies `db/schema.hcl` with it           |
-| `KEY_ENCRYPTION_KEY`                           | Seals the signing keys; needed for sign-in   |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`     | Google sign-in                               |
-| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`   | Discord sign-in                              |
-| `SES_ROLE_ARN`                                 | Email sign-in: the AWS role that may send    |
-| `ADMIN_USER_IDS`                               | The admins, comma-separated user IDs         |
-| `SNS_TOPIC_ARNS`                               | The SNS topics that the hook accepts         |
-| `INBOX_WEBHOOK_URL`                            | The Discord webhook of the inbox notices     |
+| Key                                          | Use                                        |
+| -------------------------------------------- | ------------------------------------------ |
+| `DATABASE_URL_TRANSACTION`                   | The app (transaction pooler). Required.    |
+| `DATABASE_URL_SESSION`                       | CI applies `db/schema.hcl` with it         |
+| `KEY_ENCRYPTION_KEY`                         | Seals the signing keys; needed for sign-in |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`   | Google sign-in                             |
+| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | Discord sign-in                            |
+| `SES_ROLE_ARN`                               | Email sign-in: the AWS role that may send  |
+| `ADMIN_USER_IDS`                             | The admins, comma-separated user IDs       |
+| `SNS_TOPIC_ARNS`                             | The SNS topics that the hook accepts       |
+| `INBOX_WEBHOOK_URL`                          | The Discord webhook of the inbox notices   |
 
 Environment: `BASE_URL`, `ADMIN_HOST`, `COOKIE_DOMAIN`, `RETURN_HOSTS`
 (extra exact hosts), `INBOX_SENDERS` (the service accounts of the sites that

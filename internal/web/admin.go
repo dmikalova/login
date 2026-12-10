@@ -214,6 +214,7 @@ var kindLabels = map[string]string{
 	"bounce":    "Bounce",
 	"complaint": "Complaint",
 	"event":     "SES event",
+	"site_data": "Site data delete",
 }
 
 // KindLabel returns the name of the kind of the item.

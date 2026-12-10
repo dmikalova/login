@@ -355,12 +355,24 @@ func (s *Server) apiDelete(
 		return
 	}
 
-	if err := s.svc.Delete(r.Context(), c.Subject, c.Subject); err != nil {
+	pending, err := s.deleteAccount(r.Context(), c.Subject, c.Subject)
+	if err != nil {
 		s.apiFail(w, "delete an account", err)
 
 		return
 	}
 
 	s.clearSession(w)
+
+	if len(pending) > 0 {
+		writeJSON(
+			w,
+			http.StatusAccepted,
+			map[string]any{"pending": pending, "note": pendingNote(pending)},
+		)
+
+		return
+	}
+
 	w.WriteHeader(http.StatusNoContent)
 }

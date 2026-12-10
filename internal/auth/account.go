@@ -279,7 +279,8 @@ func (s *Service) Export(ctx context.Context, userID string) (Export, error) {
 		Feedback:   []ExportFeedback{},
 		Notes: []string{
 			"The service keeps refresh tokens and email links only as hashes. They are not in this export.",
-			"Game progress is in the browser (localStorage) of each site, not on the server.",
+			"The minigames keep game progress in the browser (localStorage) of each site, not on the server.",
+			"The sites list has the data that a site keeps on its server for the account, such as the deck data of decks.keyforge.cards.",
 		},
 	}
 

@@ -27,6 +27,7 @@ import (
 	"github.com/dmikalova/login/internal/queryerrors"
 	"github.com/dmikalova/login/internal/seal"
 	"github.com/dmikalova/login/internal/server"
+	"github.com/dmikalova/login/internal/sitedata"
 	"github.com/dmikalova/login/internal/sns"
 	"github.com/dmikalova/login/internal/store"
 )
@@ -110,7 +111,17 @@ func run() error {
 		return err
 	}
 
-	setupInbox(cfg, db, &opts, log)
+	box := setupInbox(cfg, db, &opts, log)
+
+	if len(cfg.DataSites) > 0 {
+		opts.SiteData = &sitedata.Deletes{
+			Client: &sitedata.Client{Sites: cfg.DataSites},
+			Queue:  db,
+			Alert:  box.SiteDeleteAlert,
+			Log:    log,
+		}
+		go opts.SiteData.Run(ctx, sitedata.RetryInterval)
+	}
 
 	srv := server.New(opts)
 	go srv.Cleanup(ctx)
@@ -227,8 +238,13 @@ func serve(ctx context.Context, port string, h http.Handler, log *slog.Logger) e
 
 // setupInbox turns on the hooks of the admin inbox: the SNS hook of the
 // support email, and the feedback hook of the sites. Each one is off
-// without its config.
-func setupInbox(cfg config.Config, db *store.Postgres, opts *server.Options, log *slog.Logger) {
+// without its config. It returns the inbox for the other alerts.
+func setupInbox(
+	cfg config.Config,
+	db *store.Postgres,
+	opts *server.Options,
+	log *slog.Logger,
+) *inbox.Inbox {
 	adminURL := "https://" + cfg.AdminHost
 	if cfg.Dev {
 		adminURL = cfg.BaseURL + "/admin"
@@ -251,4 +267,6 @@ func setupInbox(cfg config.Config, db *store.Postgres, opts *server.Options, log
 			Allowed:  cfg.InboxSenders,
 		}, db, time.Now, log)
 	}
+
+	return box
 }

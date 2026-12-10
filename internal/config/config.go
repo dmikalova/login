@@ -15,6 +15,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/dmikalova/login/internal/sitedata"
 )
 
 // DefaultSecretsPath is where the cloud-run-app module mounts the config.
@@ -74,6 +76,10 @@ type Config struct {
 	// post feedback to the inbox. They are not secret: INBOX_SENDERS in the
 	// environment.
 	InboxSenders []string
+	// DataSites are the sites that keep account data: the export asks them
+	// for it, and the delete deletes it (ADR 0004). They are not secret:
+	// ACCOUNT_DATA_SITES in the environment, as name=origin pairs.
+	DataSites []sitedata.Site
 
 	BaseURL      string
 	AdminHost    string
@@ -149,6 +155,13 @@ func Load(path string) (Config, error) {
 		Version:    env("K_REVISION", "dev"),
 		Dev:        os.Getenv("DEV") == "true",
 	}
+
+	sites, err := sitedata.ParseSites(os.Getenv("ACCOUNT_DATA_SITES"))
+	if err != nil {
+		return Config{}, fmt.Errorf("ACCOUNT_DATA_SITES: %w", err)
+	}
+
+	cfg.DataSites = sites
 
 	if cfg.Dev {
 		cfg.CookieDomain = ""
@@ -247,6 +260,13 @@ func (c Config) Missing() []string {
 
 	if !c.FeedbackReady() {
 		out = append(out, "INBOX_SENDERS: the sites cannot post feedback to the inbox")
+	}
+
+	if len(c.DataSites) == 0 {
+		out = append(
+			out,
+			"ACCOUNT_DATA_SITES: the export and the delete do not reach the data on the sites",
+		)
 	}
 
 	if c.InboxWebhookURL == "" {

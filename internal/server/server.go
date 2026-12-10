@@ -23,6 +23,7 @@ import (
 	"github.com/dmikalova/login/internal/oauth"
 	"github.com/dmikalova/login/internal/pow"
 	"github.com/dmikalova/login/internal/seal"
+	"github.com/dmikalova/login/internal/sitedata"
 	"github.com/dmikalova/login/internal/sns"
 	"github.com/dmikalova/login/internal/store"
 	"github.com/dmikalova/login/internal/visits"
@@ -60,6 +61,9 @@ type Options struct {
 	// QueryErrorsHook serves the search error counts of the sites on the
 	// admin host (package queryerrors). Nil turns the route off.
 	QueryErrorsHook http.Handler
+	// SiteData exports and deletes the account data on the sites (ADR
+	// 0004). Nil turns it off.
+	SiteData *sitedata.Deletes
 }
 
 // Server serves the routes.

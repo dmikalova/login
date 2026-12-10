@@ -17,6 +17,9 @@ const (
 	InboxComplaint = "complaint"
 	// InboxEvent is another SES event.
 	InboxEvent = "event"
+	// InboxSiteData is a delete of the data of a deleted account on a site
+	// that keeps failing (ADR 0004).
+	InboxSiteData = "site_data"
 )
 
 // InboxRetention keeps a resolved inbox item. Cleanup deletes it after
