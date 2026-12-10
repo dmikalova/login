@@ -36,10 +36,6 @@ var Site = func() *layout.Site {
 		Title:   Title,
 		Intro:   aboutText(),
 		Credits: []layout.Credit{kfui.CreditMasterVault},
-		Server: []string{
-			"Your account: the sign-in methods, the email address of each, " +
-				"your name and your avatar card",
-		},
 		Styles:  []string{"css/app.css"},
 		Scripts: []string{"js/pow.js"},
 	})
