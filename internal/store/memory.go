@@ -693,7 +693,11 @@ func (m *Memory) RecordView(_ context.Context, v PageView, fold []byte) error {
 			delete(m.views, k)
 
 			k.visitor = string(v.Visitor)
-			to := m.views[k]
+			to, ok := m.views[k]
+			if !ok {
+				to.NotFound = row.NotFound
+			}
+
 			to.Day, to.Visitor, to.Site, to.Path = d, slices.Clone(v.Visitor), k.site, k.path
 			to.Views += row.Views
 			to.SignedIn = true
@@ -706,6 +710,7 @@ func (m *Memory) RecordView(_ context.Context, v PageView, fold []byte) error {
 	row.Day, row.Visitor, row.Site, row.Path = d, slices.Clone(v.Visitor), v.Site, v.Path
 	row.Views++
 	row.SignedIn = row.SignedIn || v.SignedIn
+	row.NotFound = v.NotFound
 	m.views[k] = row
 
 	return nil

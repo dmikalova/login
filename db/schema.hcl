@@ -446,6 +446,13 @@ table "page_views" {
     null    = false
     default = false
   }
+  # A 404: the site showed its main view at a path that is not a page. The
+  # report lists these rows apart from the page views.
+  column "not_found" {
+    type    = boolean
+    null    = false
+    default = false
+  }
 
   primary_key {
     columns = [column.day, column.visitor, column.site, column.path]

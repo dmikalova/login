@@ -221,6 +221,29 @@ templ adminTraffic(v AdminView) {
 			</table>
 		}
 	</section>
+	<section class="panel">
+		<h2>Not found</h2>
+		<p class="muted">
+			The 404 views in the same days: the site showed its main page at a path that is not a page.
+			They do not count as page views above. { strconv.Itoa(v.Traffic.NotFoundViews) } views.
+		</p>
+		if len(v.Traffic.NotFound) == 0 {
+			<p class="muted">No 404 views.</p>
+		} else {
+			<table>
+				<thead><tr><th>Path</th><th class="num">Visitor days</th><th class="num">Views</th></tr></thead>
+				<tbody>
+					for _, p := range v.Traffic.NotFound {
+						<tr>
+							<td><code>{ p.Site + p.Path }</code></td>
+							<td class="num">{ strconv.Itoa(p.VisitorDays) }</td>
+							<td class="num">{ strconv.Itoa(p.Views) }</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		}
+	</section>
 }
 
 templ adminUsers(v AdminView) {

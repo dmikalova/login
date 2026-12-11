@@ -21,7 +21,8 @@ const maxViewBody = 1 << 10
 
 // apiView counts one page view of a keyforge.cards site (ADR 0002). The
 // views.js script of mklv-ui posts {"path": "/..."} with the sign-in
-// cookie and a text/plain body, so the browser sends no preflight.
+// cookie and a text/plain body, so the browser sends no preflight. The first
+// post of a 404 page has "notFound": true.
 //
 // The site is the host of the Origin header: a site of the return hosts,
 // not the login or the admin host. The handler answers 204 to each post
@@ -36,7 +37,8 @@ func (s *Server) apiView(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body struct {
-		Path string `json:"path"`
+		Path     string `json:"path"`
+		NotFound bool   `json:"notFound"`
 	}
 
 	r.Body = http.MaxBytesReader(w, r.Body, maxViewBody)
@@ -78,6 +80,7 @@ func (s *Server) apiView(w http.ResponseWriter, r *http.Request) {
 		Site:     site,
 		Path:     path,
 		SignedIn: v.SignedIn,
+		NotFound: body.NotFound,
 	}, v.Fold); err != nil {
 		s.log.Warn("record a page view", "error", err)
 	}

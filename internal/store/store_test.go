@@ -601,3 +601,48 @@ func TestUsernames(t *testing.T) {
 		})
 	}
 }
+
+func TestPageViewNotFound(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			anon, user := []byte("anon-404"), []byte("user-404")
+			site := "decks.keyforge.cards"
+
+			for _, v := range []PageView{
+				{Day: t0, Visitor: anon, Site: site, Path: "/nope", NotFound: true},
+				{Day: t0, Visitor: anon, Site: site, Path: "/"},
+			} {
+				if err := s.RecordView(ctx, v, nil); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			// The fold keeps the mark of a 404 row.
+			if err := s.RecordView(
+				ctx,
+				PageView{Day: t0, Visitor: user, Site: site, Path: "/", SignedIn: true},
+				anon,
+			); err != nil {
+				t.Fatal(err)
+			}
+
+			rows, err := s.PageViews(ctx, t0)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			marks := map[string]bool{}
+
+			for _, r := range rows {
+				if r.Site == site {
+					marks[r.Path] = r.NotFound
+				}
+			}
+
+			if len(marks) != 2 || !marks["/nope"] || marks["/"] {
+				t.Fatalf("marks %v", marks)
+			}
+		})
+	}
+}

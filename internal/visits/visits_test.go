@@ -136,3 +136,29 @@ func TestReport(t *testing.T) {
 
 // one formats a mean the way the Traffic page does.
 func one(f float64) string { return strconv.FormatFloat(f, 'f', 1, 64) }
+
+// TestReportNotFound checks that a 404 is not a page view: the report lists
+// it apart and leaves it out of the visitors, the views and the pages.
+func TestReportNotFound(t *testing.T) {
+	d := store.Day(t0)
+	g := "gallery.keyforge.cards"
+	rows := []store.PageView{
+		{Day: d, Visitor: []byte("a"), Site: g, Path: "/", Views: 1},
+		{Day: d, Visitor: []byte("a"), Site: g, Path: "/wp-login.php", Views: 2, NotFound: true},
+		{Day: d, Visitor: []byte("b"), Site: g, Path: "/wp-login.php", Views: 1, NotFound: true},
+	}
+
+	rep := NewReport(rows, 1, 10)
+
+	if len(rep.Days) != 1 || rep.Days[0].Visitors != 1 || rep.Days[0].Views != 1 {
+		t.Fatalf("days %+v", rep.Days)
+	}
+
+	if len(rep.Pages) != 1 || rep.Pages[0].Path != "/" {
+		t.Fatalf("pages %+v", rep.Pages)
+	}
+
+	if len(rep.NotFound) != 1 || rep.NotFound[0].VisitorDays != 2 || rep.NotFoundViews != 3 {
+		t.Fatalf("not found %+v, %d views", rep.NotFound, rep.NotFoundViews)
+	}
+}

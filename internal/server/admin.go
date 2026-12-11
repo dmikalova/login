@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dmikalova/mklv-ui/layout"
+
 	"github.com/dmikalova/login/client"
 	"github.com/dmikalova/login/internal/store"
 	"github.com/dmikalova/login/internal/web"
@@ -35,6 +37,8 @@ func (s *Server) adminRoutes() http.Handler {
 	pages.HandleFunc("GET /audit", s.adminAudit)
 	pages.HandleFunc("GET /previews", s.adminStatic("previews"))
 	pages.HandleFunc("GET /themes", s.adminStatic("themes"))
+	// Every other path gets the 404 page: the overview with a notice.
+	pages.Handle("GET /", layout.NotFoundView(http.HandlerFunc(s.adminOverview)))
 
 	guarded := s.client.Middleware(s.client.RequireAdmin(s.adminCheck(pages)))
 	guarded = client.CrossOrigin(

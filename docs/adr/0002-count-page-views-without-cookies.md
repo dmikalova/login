@@ -34,6 +34,9 @@ salt of the day. The service deletes the salt after the day.**
 - The post includes the cookies of keyforge.cards, so the service sees the
   `kf_session` token.
 - A browser under automation (`navigator.webdriver`) posts nothing.
+- A 404 page of a site (mklv-ui `layout.NotFoundView`) shows the main view
+  of the site at the path that the reader asked for. Its first post has
+  `"notFound": true`.
 - The script sets no cookie and uses no storage.
 
 ### The visitor key
@@ -74,8 +77,9 @@ count it.
 
 ### The data
 
-`login.page_views`: day, visitor key, site host, path, views, and whether
-a view came with a sign-in. The path has no query and no fragment, and at
+`login.page_views`: day, visitor key, site host, path, views, whether a
+view came with a sign-in, and whether the last view was a 404
+(`not_found`). The path has no query and no fragment, and at
 most 200 bytes. The row has no IP address, no user ID and no browser type.
 Cleanup deletes the rows after 400 days, so a month can be compared with
 the same month of the year before.
@@ -90,6 +94,9 @@ admin.keyforge.cards/traffic shows the last 30 days:
   visitor.
 - The visitor days by their number of different pages.
 - The top 50 pages.
+- The 404 paths, apart: the 50 paths with the most visitor days, and the
+  number of 404 views. A 404 is not a page view. The other parts leave it
+  out.
 
 The rows hold no user data. So a read of the report writes no audit entry.
 

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/a-h/templ"
+	"github.com/dmikalova/mklv-ui/layout"
 	"github.com/dmikalova/mklv-ui/ratelimit"
 	"github.com/dmikalova/mklv-ui/robots"
 
@@ -189,6 +190,8 @@ func (s *Server) loginRoutes() http.Handler {
 	mux.HandleFunc("GET /account/export", s.accountExport)
 	mux.HandleFunc("GET "+client.JWKSPath, s.jwks)
 	s.apiRoutes(mux)
+	// Every other path gets the 404 page: the main view with a notice.
+	mux.Handle("GET /", layout.NotFoundView(http.HandlerFunc(s.notFoundPage)))
 
 	return client.CrossOrigin(client.OriginPolicy{Origins: s.origins(), Dev: s.o.Dev})(mux)
 }

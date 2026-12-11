@@ -555,3 +555,17 @@ func maskEmail(e string) string {
 
 	return local[:1] + "***@" + domain
 }
+
+// notFoundPage is the main view of the login host for layout.NotFoundView:
+// the account page of a signed-in reader, or else the sign-in page. It does
+// not move a signed-in reader to a return host, as the sign-in page does,
+// so the URL stays.
+func (s *Server) notFoundPage(w http.ResponseWriter, r *http.Request) {
+	if s.meOf(r) != nil {
+		s.accountPage(w, r)
+
+		return
+	}
+
+	s.render(w, r, http.StatusOK, web.SignInPage(s.signInView(r, "", false, "")))
+}

@@ -309,4 +309,7 @@ type PageView struct {
 	Views int
 	// SignedIn is true when a view of the row came with a sign-in.
 	SignedIn bool
+	// NotFound is true when the last view of the row was a 404: the site
+	// showed its main view at a path that is not a page.
+	NotFound bool
 }

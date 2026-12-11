@@ -56,6 +56,11 @@ type Report struct {
 	Pages []Page
 	// Depth groups the visitor days by their number of different pages.
 	Depth []Bucket
+	// NotFound is the 404 paths with the most visitor days. A 404 is not a
+	// page view: the other parts leave it out.
+	NotFound []Page
+	// NotFoundViews is the number of 404 views of the period.
+	NotFoundViews int
 }
 
 // depth is the upper bound of each Bucket; the last is open.
@@ -71,8 +76,18 @@ var depth = []struct {
 }
 
 // NewReport sums the rows of days days, from the newest day back. It keeps
-// the topPages pages with the most visitor days.
+// the topPages pages and 404 paths with the most visitor days.
 func NewReport(rows []store.PageView, days, topPages int) Report {
+	var notFound []store.PageView
+
+	rows = slices.DeleteFunc(slices.Clone(rows), func(r store.PageView) bool {
+		if r.NotFound {
+			notFound = append(notFound, r)
+		}
+
+		return r.NotFound
+	})
+
 	type dayVisitor struct {
 		day     string
 		visitor string
@@ -83,15 +98,12 @@ func NewReport(rows []store.PageView, days, topPages int) Report {
 		dv   dayVisitor
 	}
 
-	type pageKey struct{ site, path string }
-
 	visitorPages := map[dayVisitor]int{}
 	signedIn := map[dayVisitor]bool{}
 	siteVisitorPages := map[siteVisitor]int{}
 	dayViews := map[string]int{}
 	dayOf := map[string]time.Time{}
 	siteViews := map[string]int{}
-	pages := map[pageKey]*Page{}
 
 	for _, r := range rows {
 		dv := dayVisitor{r.Day.Format(time.DateOnly), string(r.Visitor)}
@@ -101,14 +113,6 @@ func NewReport(rows []store.PageView, days, topPages int) Report {
 		dayViews[dv.day] += r.Views
 		dayOf[dv.day] = r.Day
 		siteViews[r.Site] += r.Views
-
-		pk := pageKey{r.Site, r.Path}
-		if pages[pk] == nil {
-			pages[pk] = &Page{Site: r.Site, Path: r.Path}
-		}
-
-		pages[pk].VisitorDays++
-		pages[pk].Views += r.Views
 	}
 
 	var rep Report
@@ -176,20 +180,11 @@ func NewReport(rows []store.PageView, days, topPages int) Report {
 		return cmp.Or(cmp.Compare(b.VisitorDays, a.VisitorDays), cmp.Compare(a.Site, b.Site))
 	})
 
-	for _, p := range pages {
-		rep.Pages = append(rep.Pages, *p)
-	}
+	rep.Pages = topOf(rows, topPages)
+	rep.NotFound = topOf(notFound, topPages)
 
-	slices.SortFunc(rep.Pages, func(a, b Page) int {
-		return cmp.Or(
-			cmp.Compare(b.VisitorDays, a.VisitorDays),
-			cmp.Compare(b.Views, a.Views),
-			cmp.Compare(a.Site+a.Path, b.Site+b.Path),
-		)
-	})
-
-	if len(rep.Pages) > topPages {
-		rep.Pages = rep.Pages[:topPages]
+	for _, r := range notFound {
+		rep.NotFoundViews += r.Views
 	}
 
 	if len(visitorPages) > 0 {
@@ -197,4 +192,41 @@ func NewReport(rows []store.PageView, days, topPages int) Report {
 	}
 
 	return rep
+}
+
+// topOf sums the rows of each page, and keeps the n pages with the most
+// visitor days.
+func topOf(rows []store.PageView, n int) []Page {
+	type pageKey struct{ site, path string }
+
+	pages := map[pageKey]*Page{}
+
+	for _, r := range rows {
+		pk := pageKey{r.Site, r.Path}
+		if pages[pk] == nil {
+			pages[pk] = &Page{Site: r.Site, Path: r.Path}
+		}
+
+		pages[pk].VisitorDays++
+		pages[pk].Views += r.Views
+	}
+
+	out := make([]Page, 0, len(pages))
+	for _, p := range pages {
+		out = append(out, *p)
+	}
+
+	slices.SortFunc(out, func(a, b Page) int {
+		return cmp.Or(
+			cmp.Compare(b.VisitorDays, a.VisitorDays),
+			cmp.Compare(b.Views, a.Views),
+			cmp.Compare(a.Site+a.Path, b.Site+b.Path),
+		)
+	})
+
+	if len(out) > n {
+		out = out[:n]
+	}
+
+	return out
 }

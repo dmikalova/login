@@ -161,3 +161,19 @@ func TestViewsSkipAdmins(t *testing.T) {
 		t.Fatalf("traffic has no search errors: %s", w.Body.String())
 	}
 }
+
+// TestViewNotFound checks that the first view of a 404 page keeps its mark.
+func TestViewNotFound(t *testing.T) {
+	h := newHarness(t)
+	b := h.browser(t)
+
+	if w := b.view("https://chains.keyforge.cards", "203.0.113.1", firefox,
+		`{"path":"/nope","notFound":true}`); w.Code != http.StatusNoContent {
+		t.Fatalf("view: %d %s", w.Code, w.Body.String())
+	}
+
+	rows, _ := h.store.PageViews(context.Background(), t0)
+	if len(rows) != 1 || !rows[0].NotFound || rows[0].Path != "/nope" {
+		t.Fatalf("rows %+v", rows)
+	}
+}
