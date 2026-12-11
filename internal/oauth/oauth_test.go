@@ -143,7 +143,7 @@ func TestGoogle(t *testing.T) {
 	ctx := context.Background()
 	verifier := oauth2.GenerateVerifier()
 
-	u, err := g.AuthURL(ctx, "state-1", "nonce-1", verifier)
+	u, err := g.AuthURL(ctx, "state-1", "nonce-1", verifier, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestGoogleRejects(t *testing.T) {
 		f.idNonce = "attacker-nonce"
 		g := google(f)
 		v := oauth2.GenerateVerifier()
-		u, _ := g.AuthURL(ctx, "s", "nonce-1", v)
+		u, _ := g.AuthURL(ctx, "s", "nonce-1", v, false)
 
 		if _, err := g.Exchange(ctx, f.authorize(t, u), v, "nonce-1"); !errors.Is(err, ErrNonce) {
 			t.Fatalf("err = %v", err)
@@ -176,7 +176,7 @@ func TestGoogleRejects(t *testing.T) {
 	t.Run("wrong PKCE verifier", func(t *testing.T) {
 		f := newIDP(t)
 		g := google(f)
-		u, _ := g.AuthURL(ctx, "s", "n", oauth2.GenerateVerifier())
+		u, _ := g.AuthURL(ctx, "s", "n", oauth2.GenerateVerifier(), false)
 
 		if _, err := g.Exchange(
 			ctx,
@@ -192,7 +192,7 @@ func TestGoogleRejects(t *testing.T) {
 		f := newIDP(t)
 		g := google(f)
 		v := oauth2.GenerateVerifier()
-		u, _ := g.AuthURL(ctx, "s", "n", v)
+		u, _ := g.AuthURL(ctx, "s", "n", v, false)
 		code := f.authorize(t, u)
 
 		if _, err := g.Exchange(ctx, code, v, "n"); err != nil {
@@ -209,7 +209,7 @@ func TestGoogleRejects(t *testing.T) {
 		g := google(f)
 		g.ClientID = "other-client"
 		v := oauth2.GenerateVerifier()
-		u, _ := g.AuthURL(ctx, "s", "n", v)
+		u, _ := g.AuthURL(ctx, "s", "n", v, false)
 
 		if _, err := g.Exchange(ctx, f.authorize(t, u), v, "n"); err == nil {
 			t.Fatal("an ID token for another audience passed")
@@ -262,7 +262,7 @@ func TestDiscord(t *testing.T) {
 	}
 	v := oauth2.GenerateVerifier()
 
-	u, _ := d.AuthURL(context.Background(), "state", "", v)
+	u, _ := d.AuthURL(context.Background(), "state", "", v, false)
 	pu, _ := url.Parse(u)
 	challenge = pu.Query().Get("code_challenge")
 
@@ -287,5 +287,29 @@ func TestDiscord(t *testing.T) {
 		"",
 	); err == nil {
 		t.Fatal("wrong verifier passed")
+	}
+}
+
+func TestGooglePrompt(t *testing.T) {
+	g := google(newIDP(t))
+	ctx := context.Background()
+
+	for _, tc := range []struct {
+		choose bool
+		want   string
+	}{{false, ""}, {true, "select_account"}} {
+		u, err := g.AuthURL(ctx, "s", "n", oauth2.GenerateVerifier(), tc.choose)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		parsed, err := url.Parse(u)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if got := parsed.Query().Get("prompt"); got != tc.want {
+			t.Errorf("choose %v: prompt %q, want %q", tc.choose, got, tc.want)
+		}
 	}
 }

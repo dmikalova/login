@@ -179,7 +179,14 @@ func (s *Server) start(w http.ResponseWriter, r *http.Request) {
 		f.Intent, f.LinkUser, f.Return = store.IntentLink, c.Subject, s.o.BaseURL+"/account"
 	}
 
-	target, err := p.AuthURL(r.Context(), f.State, f.Nonce, f.Verifier)
+	// Linking a second account must let the person pick another account.
+	target, err := p.AuthURL(
+		r.Context(),
+		f.State,
+		f.Nonce,
+		f.Verifier,
+		f.Intent == store.IntentLink,
+	)
 	if err != nil {
 		s.fail(w, r, "start a provider sign-in", err)
 

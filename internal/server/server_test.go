@@ -42,12 +42,21 @@ type fakeProvider struct {
 
 func (p *fakeProvider) Name() string { return p.name }
 
-func (p *fakeProvider) AuthURL(_ context.Context, state, nonce, _ string) (string, error) {
+func (p *fakeProvider) AuthURL(
+	_ context.Context,
+	state, nonce, _ string,
+	choose bool,
+) (string, error) {
 	p.mu.Lock()
 	p.lastNonce = nonce
 	p.mu.Unlock()
 
-	return "https://idp.example/auth?state=" + url.QueryEscape(state), nil
+	u := "https://idp.example/auth?state=" + url.QueryEscape(state)
+	if choose {
+		u += "&choose=1"
+	}
+
+	return u, nil
 }
 
 func (p *fakeProvider) Exchange(
@@ -934,5 +943,22 @@ func TestAccountUsername(t *testing.T) {
 	if w := b.post(base+"/account/username", url.Values{"username": {"bob_k"}}); w.Header().
 		Get("Location") != "/account?e=utaken&u=bob_k#username" {
 		t.Errorf("a taken name: %s", w.Header().Get("Location"))
+	}
+}
+
+func TestChooserOnlyForLink(t *testing.T) {
+	h := newHarness(t)
+	b := h.browser(t)
+
+	w := b.post(base+"/start/google", url.Values{"return": {"https://keyforge.cards/"}})
+	if strings.Contains(w.Header().Get("Location"), "choose=1") {
+		t.Fatalf("sign-in asked for the chooser: %s", w.Header().Get("Location"))
+	}
+
+	b.signIn("https://keyforge.cards/")
+
+	w = b.post(base+"/start/google", url.Values{"intent": {"link"}})
+	if !strings.Contains(w.Header().Get("Location"), "choose=1") {
+		t.Fatalf("link did not ask for the chooser: %d %s", w.Code, w.Header().Get("Location"))
 	}
 }

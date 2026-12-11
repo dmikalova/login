@@ -29,8 +29,9 @@ var ErrNonce = errors.New("the ID token nonce does not match")
 type Provider interface {
 	// Name is the provider ID: google or discord.
 	Name() string
-	// AuthURL returns the URL of the provider's consent page.
-	AuthURL(ctx context.Context, state, nonce, verifier string) (string, error)
+	// AuthURL returns the URL of the provider's consent page. With choose, the
+	// provider shows its account chooser even if one account is signed in.
+	AuthURL(ctx context.Context, state, nonce, verifier string, choose bool) (string, error)
 	// Exchange trades the code for the identity of the user.
 	Exchange(ctx context.Context, code, verifier, nonce string) (auth.External, error)
 }
@@ -98,18 +99,25 @@ func (g *Google) config(p *oidc.Provider) *oauth2.Config {
 	}
 }
 
-// AuthURL implements Provider.
-func (g *Google) AuthURL(ctx context.Context, state, nonce, verifier string) (string, error) {
+// AuthURL implements Provider. Without choose, Google signs in a returning
+// person with one signed-in account and no chooser; with several accounts it
+// still shows the chooser.
+func (g *Google) AuthURL(
+	ctx context.Context,
+	state, nonce, verifier string,
+	choose bool,
+) (string, error) {
 	p, err := g.discover(ctx)
 	if err != nil {
 		return "", err
 	}
 
-	return g.config(p).AuthCodeURL(state,
-		oidc.Nonce(nonce),
-		oauth2.S256ChallengeOption(verifier),
-		oauth2.SetAuthURLParam("prompt", "select_account"),
-	), nil
+	opts := []oauth2.AuthCodeOption{oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)}
+	if choose {
+		opts = append(opts, oauth2.SetAuthURLParam("prompt", "select_account"))
+	}
+
+	return g.config(p).AuthCodeURL(state, opts...), nil
 }
 
 // Exchange implements Provider. It checks the ID token signature, issuer,
@@ -211,7 +219,7 @@ func (d *Discord) client() *http.Client {
 }
 
 // AuthURL implements Provider. Discord has no nonce.
-func (d *Discord) AuthURL(_ context.Context, state, _, verifier string) (string, error) {
+func (d *Discord) AuthURL(_ context.Context, state, _, verifier string, _ bool) (string, error) {
 	return d.config().AuthCodeURL(state, oauth2.S256ChallengeOption(verifier),
 		oauth2.SetAuthURLParam("prompt", "none")), nil
 }
