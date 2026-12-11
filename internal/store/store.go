@@ -25,12 +25,17 @@ var (
 	// ErrReused: a refresh token was used a second time after the grace
 	// time. The store revoked the session.
 	ErrReused = errors.New("refresh token reused")
+	// ErrUsernameTaken: another user has the user name, in any case.
+	ErrUsernameTaken = errors.New("user name taken")
 )
 
 // User is one account.
 type User struct {
 	ID   string
 	Name string
+	// Username is the unique user name, or "" for none. Two user names that
+	// differ only in case are the same name.
+	Username string
 	// AvatarCard is the card ID of the avatar. AvatarCrop is the version of
 	// the crop rule. The crop box is computed, not stored.
 	AvatarCard string

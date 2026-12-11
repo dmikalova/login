@@ -204,12 +204,15 @@ func (p *Postgres) TouchIdentity(ctx context.Context, id Identity) error {
 	return nil
 }
 
-const userCols = `id::text, display_name, COALESCE(avatar_card, ''), avatar_crop, created_at, updated_at`
+const userCols = `id::text, display_name, COALESCE(username, ''), COALESCE(avatar_card, ''), avatar_crop,
+	created_at, updated_at`
 
 func scanUser(row pgx.Row) (User, error) {
 	var u User
 
-	err := row.Scan(&u.ID, &u.Name, &u.AvatarCard, &u.AvatarCrop, &u.CreatedAt, &u.UpdatedAt)
+	err := row.Scan(
+		&u.ID, &u.Name, &u.Username, &u.AvatarCard, &u.AvatarCrop, &u.CreatedAt, &u.UpdatedAt,
+	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return User{}, ErrNotFound
 	}
@@ -252,14 +255,19 @@ func (p *Postgres) User(ctx context.Context, id string) (User, error) {
 func (p *Postgres) UpdateUser(ctx context.Context, u User) error {
 	tag, err := p.pool.Exec(
 		ctx,
-		`UPDATE login.users SET display_name = $2, avatar_card = $3, avatar_crop = $4, updated_at = $5
-		 WHERE id = $1`,
+		`UPDATE login.users SET display_name = $2, avatar_card = $3, avatar_crop = $4, updated_at = $5,
+		 username = $6 WHERE id = $1`,
 		u.ID,
 		u.Name,
 		nullText(u.AvatarCard),
 		u.AvatarCrop,
 		u.UpdatedAt,
+		nullText(u.Username),
 	)
+	if isUnique(err) {
+		return ErrUsernameTaken
+	}
+
 	if err != nil {
 		return err
 	}

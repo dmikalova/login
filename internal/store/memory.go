@@ -181,6 +181,12 @@ func (m *Memory) UpdateUser(_ context.Context, u User) error {
 		return ErrNotFound
 	}
 
+	for id, o := range m.users {
+		if id != u.ID && u.Username != "" && strings.EqualFold(o.Username, u.Username) {
+			return ErrUsernameTaken
+		}
+	}
+
 	m.users[u.ID] = u
 
 	return nil

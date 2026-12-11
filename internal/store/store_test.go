@@ -568,3 +568,36 @@ func TestNewID(t *testing.T) {
 		t.Fatal("validID accepted a bad ID")
 	}
 }
+
+func TestUsernames(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			ada, _ := newUser(t, s, ProviderGoogle, "un-ada", "", false)
+			bob, _ := newUser(t, s, ProviderGoogle, "un-bob", "", false)
+
+			ada.Username = "AdaL"
+			if err := s.UpdateUser(ctx, ada); err != nil {
+				t.Fatal(err)
+			}
+
+			if got, _ := s.User(ctx, ada.ID); got.Username != "AdaL" {
+				t.Fatalf("user name %q", got.Username)
+			}
+
+			bob.Username = "adal"
+			if err := s.UpdateUser(ctx, bob); !errors.Is(err, ErrUsernameTaken) {
+				t.Fatalf("another case of a taken name: %v", err)
+			}
+
+			bob.Username = ""
+			if err := s.UpdateUser(ctx, bob); err != nil {
+				t.Fatalf("no user name: %v", err)
+			}
+
+			if got, _ := s.User(ctx, bob.ID); got.Username != "" {
+				t.Fatalf("user name %q", got.Username)
+			}
+		})
+	}
+}

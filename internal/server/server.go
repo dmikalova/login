@@ -182,6 +182,7 @@ func (s *Server) loginRoutes() http.Handler {
 	mux.HandleFunc("POST /logout-all", s.logoutAll)
 	mux.HandleFunc("GET /account", s.accountPage)
 	mux.HandleFunc("POST /account/name", s.accountName)
+	mux.HandleFunc("POST /account/username", s.accountUsername)
 	mux.HandleFunc("POST /account/avatar", s.accountAvatar)
 	mux.HandleFunc("POST /account/unlink", s.accountUnlink)
 	mux.HandleFunc("POST /account/delete", s.accountDelete)

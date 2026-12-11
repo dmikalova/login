@@ -69,8 +69,11 @@ type Claims struct {
 	// The admin step-up check reads it.
 	AuthTime int64 `json:"auth_time"`
 	// Name is the display name of the user.
-	Name   string  `json:"name,omitempty"`
-	Avatar *Avatar `json:"av,omitempty"`
+	Name string `json:"name,omitempty"`
+	// Username is the unique user name, or "" for none. The public pages of
+	// the sites use it, such as decks.keyforge.cards/u/<name>.
+	Username string  `json:"usr,omitempty"`
+	Avatar   *Avatar `json:"av,omitempty"`
 	// Admin is true for a user in the admin allowlist of the login service.
 	Admin bool `json:"adm,omitempty"`
 }

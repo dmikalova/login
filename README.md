@@ -8,8 +8,9 @@ Run.
 - Sign in with Google, Discord, or an email link (Amazon SES).
 - One account for every keyforge.cards site. A site checks the access token
   offline with the [`client`](client) package.
-- Account page: name, card art avatar, sign-in methods, data export, sign
-  out, sign out everywhere, and account delete.
+- Account page: name, user name, card art avatar, sign-in methods, data
+  export, sign out, sign out everywhere, and account delete. The user name
+  is unique in any case. The public pages of the sites use it.
 - No third-party script, no consent banner. Accounts are for people 13 and
   over.
 
@@ -78,7 +79,7 @@ A site needs no database and no secret. It needs the `client` package.
 
    ```go
    if u := client.UserFrom(r.Context()); u != nil {
-       // u.ID, u.Name, u.AvatarCardID(), u.Avatar.ImageURL(), u.Admin
+       // u.ID, u.Name, u.Username, u.AvatarCardID(), u.Avatar.ImageURL(), u.Admin
    }
    ```
 
@@ -122,8 +123,8 @@ The header of mklv-ui can show a person icon and an Account dialog. The
 dialog calls the JSON API of the login service with
 `fetch(url, {credentials: "include"})`:
 
-- `GET /api/me` gives the name, the avatar (with `image` and `style`), the
-  sign-in methods, the methods to add, and the URLs.
+- `GET /api/me` gives the name, the user name, the avatar (with `image` and
+  `style`), the sign-in methods, the methods to add, and the URLs.
 - `PATCH /api/me`, `PUT /api/me/avatar`, `GET /api/avatars?q=`,
   `DELETE /api/identities/{id}`, `POST /api/logout`, `POST /api/logout-all`,
   `GET /api/export` and `DELETE /api/me` do the rest.

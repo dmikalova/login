@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/dmikalova/login/client"
@@ -20,16 +21,20 @@ const searchLimit = 24
 // shows only these fixed texts, never text from the URL.
 var (
 	notices = map[string]string{
-		"linked": "The sign-in method is added.",
-		"saved":  "Saved.",
-		"avatar": "Your avatar is changed.",
-		"unlink": "The sign-in method is removed.",
+		"linked":   "The sign-in method is added.",
+		"saved":    "Saved.",
+		"avatar":   "Your avatar is changed.",
+		"unlink":   "The sign-in method is removed.",
+		"username": "Your user name is saved.",
 	}
 	errorTexts = map[string]string{
-		"taken": "That sign-in method or email belongs to another account. Sign in with it and delete that account first, or keep both.",
-		"last":  "You cannot remove your only sign-in method.",
-		"card":  "That card cannot be an avatar.",
-		"fresh": "Sign in again to delete the account.",
+		"taken":     "That sign-in method or email belongs to another account. Sign in with it and delete that account first, or keep both.",
+		"last":      "You cannot remove your only sign-in method.",
+		"card":      "That card cannot be an avatar.",
+		"fresh":     "Sign in again to delete the account.",
+		"ubad":      "A user name has 3 to 20 letters (a-z), digits, - and _, and starts with a letter or a digit.",
+		"ureserved": "That user name is reserved. Pick another one.",
+		"utaken":    "Another account has that user name. Pick another one.",
 	}
 )
 
@@ -55,18 +60,20 @@ func (s *Server) accountView(r *http.Request, c *client.Claims) (web.AccountView
 	q := r.URL.Query()
 	v := web.AccountView{
 		Me: web.Me{
-			ID:     p.User.ID,
-			Name:   p.User.Name,
-			Avatar: s.svc.AvatarOf(p.User),
-			Admin:  s.svc.IsAdmin(p.User.ID),
+			ID:       p.User.ID,
+			Name:     p.User.Name,
+			Username: p.User.Username,
+			Avatar:   s.svc.AvatarOf(p.User),
+			Admin:    s.svc.IsAdmin(p.User.ID),
 		},
-		Email:      s.o.EmailOn && s.signInOn(),
-		Query:      q.Get("q"),
-		Notice:     notices[q.Get("n")],
-		Error:      errorTexts[q.Get("e")],
-		Fresh:      authFresh(c, s.now),
-		AccountURL: s.o.BaseURL + "/account",
-		ReAuthURL:  s.client.StepUpURL(s.o.BaseURL + "/account"),
+		Email:         s.o.EmailOn && s.signInOn(),
+		Query:         q.Get("q"),
+		Notice:        notices[q.Get("n")],
+		Error:         errorTexts[q.Get("e")],
+		Fresh:         authFresh(c, s.now),
+		TypedUsername: q.Get("u"),
+		AccountURL:    s.o.BaseURL + "/account",
+		ReAuthURL:     s.client.StepUpURL(s.o.BaseURL + "/account"),
 	}
 
 	linked := map[string]bool{}
@@ -274,4 +281,39 @@ func (s *Server) sendExport(w http.ResponseWriter, r *http.Request, userID strin
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	_ = enc.Encode(full)
+}
+
+// accountUsername sets the user name of the account. A bad or taken name
+// comes back to the form with the name that the person typed.
+func (s *Server) accountUsername(w http.ResponseWriter, r *http.Request) {
+	s.requireSession(w, r, func(c *client.Claims, sess store.Session) {
+		typed := r.FormValue("username")
+
+		_, err := s.svc.SetUsername(r.Context(), c.Subject, typed)
+
+		code := ""
+
+		switch {
+		case errors.Is(err, auth.ErrBadUsername):
+			code = "ubad"
+		case errors.Is(err, auth.ErrReservedUsername):
+			code = "ureserved"
+		case errors.Is(err, auth.ErrUsernameTaken):
+			code = "utaken"
+		case err != nil:
+			s.fail(w, r, "save the user name", err)
+
+			return
+		}
+
+		if code != "" {
+			http.Redirect(w, r, "/account?e="+code+"&u="+url.QueryEscape(typed)+"#username",
+				http.StatusSeeOther)
+
+			return
+		}
+
+		s.reissue(w, r, sess)
+		http.Redirect(w, r, "/account?n=username#username", http.StatusSeeOther)
+	})
 }

@@ -364,6 +364,7 @@ func (s *Service) Access(ctx context.Context, sess store.Session) (string, error
 		Expires:  now.Add(AccessTTL).Unix(),
 		AuthTime: sess.AuthTime.Unix(),
 		Name:     u.Name,
+		Username: u.Username,
 		Avatar:   s.AvatarOf(u),
 		Admin:    s.IsAdmin(u.ID),
 	}

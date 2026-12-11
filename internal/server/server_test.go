@@ -880,3 +880,59 @@ func TestAccountNameAutosave(t *testing.T) {
 		t.Errorf("form post: %d %s", w.Code, w.Header().Get("Location"))
 	}
 }
+
+// The account page sets the user name. The token and /api/me carry it, and
+// a bad name comes back to the form with the text that the person typed.
+func TestAccountUsername(t *testing.T) {
+	h := newHarness(t)
+	b := h.browser(t)
+	b.signIn("https://keyforge.cards/")
+
+	w := b.post(base+"/account/username", url.Values{"username": {"Ada_L"}})
+	if w.Code != http.StatusSeeOther ||
+		w.Header().Get("Location") != "/account?n=username#username" {
+		t.Fatalf("save: %d %s", w.Code, w.Header().Get("Location"))
+	}
+
+	c, err := h.srv.verifier.Verify(context.Background(), b.cookies[client.CookieName])
+	if err != nil || c.Username != "Ada_L" {
+		t.Errorf("the token has the user name %q, %v", c.Username, err)
+	}
+
+	page := b.get(base + "/account").Body.String()
+	if !strings.Contains(page, `value="Ada_L"`) {
+		t.Error("the account page does not show the user name")
+	}
+
+	w = b.post(base+"/account/username", url.Values{"username": {"admin"}})
+	if loc := w.Header().Get("Location"); loc != "/account?e=ureserved&u=admin#username" {
+		t.Errorf("a reserved name: %d %s", w.Code, loc)
+	}
+
+	if page := b.get(
+		base + "/account?e=ubad&u=a%20b",
+	).Body.String(); !strings.Contains(
+		page,
+		`value="a b"`,
+	) ||
+		!strings.Contains(page, "3 to 20 letters") {
+		t.Error("a bad name does not come back to the form")
+	}
+
+	if _, _, err := h.store.CreateUser(
+		context.Background(),
+		store.User{ID: store.NewID(), Name: "Bob", Username: "Bob_K"},
+		store.Identity{
+			ID:       store.NewID(),
+			Provider: store.ProviderEmail,
+			Subject:  "bob@example.com",
+		},
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	if w := b.post(base+"/account/username", url.Values{"username": {"bob_k"}}); w.Header().
+		Get("Location") != "/account?e=utaken&u=bob_k#username" {
+		t.Errorf("a taken name: %s", w.Header().Get("Location"))
+	}
+}

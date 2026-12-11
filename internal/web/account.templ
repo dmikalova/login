@@ -22,6 +22,12 @@ templ AccountPage(v AccountView) {
 					<span class="muted save-status" data-status role="status" aria-live="polite"></span>
 				</form>
 			</div>
+			<form id="username" method="post" action="/account/username" class="inline username-form">
+				<label for="username-box">User name</label>
+				<input id="username-box" name="username" value={ v.UsernameValue() } minlength="3" maxlength="20" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{2,19}" autocomplete="username" spellcheck="false" required/>
+				<button type="submit">Save</button>
+			</form>
+			<p class="muted">Your public pages use it, such as your shared decks at decks.keyforge.cards/u/name. It has 3 to 20 letters, digits, - and _.</p>
 		</section>
 		<section class="panel">
 			<h2>Avatar</h2>

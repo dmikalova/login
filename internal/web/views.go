@@ -18,10 +18,12 @@ const (
 
 // Me is the signed-in user of a page, or nil.
 type Me struct {
-	ID     string
-	Name   string
-	Avatar *client.Avatar
-	Admin  bool
+	ID   string
+	Name string
+	// Username is the unique user name, or "".
+	Username string
+	Avatar   *client.Avatar
+	Admin    bool
 }
 
 // ProviderButton is one sign-in provider on a page.
@@ -94,6 +96,8 @@ type AccountView struct {
 	Results  []AvatarChoice
 	Notice   string
 	Error    string
+	// TypedUsername is the user name of a failed save, to show it again.
+	TypedUsername string
 	// Fresh is true when the sign-in is recent enough to delete.
 	Fresh bool
 	// AccountURL is the absolute URL of this page.
@@ -105,6 +109,16 @@ type AccountView struct {
 // LogoutView is the sign-out page.
 type LogoutView struct {
 	Return string
+}
+
+// UsernameValue is the value of the user name box: the name that a failed
+// save had, or the saved name.
+func (v AccountView) UsernameValue() string {
+	if v.TypedUsername != "" {
+		return v.TypedUsername
+	}
+
+	return v.Me.Username
 }
 
 // reader is the header state of a page with a signed-in user, so the

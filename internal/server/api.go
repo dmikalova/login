@@ -162,10 +162,11 @@ func (s *Server) apiMe(w http.ResponseWriter, r *http.Request, c *client.Claims,
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"user": map[string]any{
-			"id":     p.User.ID,
-			"name":   p.User.Name,
-			"avatar": avatarJSON(s.svc.AvatarOf(p.User), ""),
-			"admin":  s.svc.IsAdmin(p.User.ID),
+			"id":       p.User.ID,
+			"name":     p.User.Name,
+			"username": p.User.Username,
+			"avatar":   avatarJSON(s.svc.AvatarOf(p.User), ""),
+			"admin":    s.svc.IsAdmin(p.User.ID),
 		},
 		"identities": ids,
 		"linkable":   linkable,

@@ -17,6 +17,12 @@ table "users" {
     type = text
     null = false
   }
+  # The user name: unique in any case, for the public pages of the sites,
+  # such as decks.keyforge.cards/u/<name>. It is optional.
+  column "username" {
+    type = text
+    null = true
+  }
   column "avatar_card" {
     type = text
     null = true
@@ -39,6 +45,17 @@ table "users" {
 
   primary_key {
     columns = [column.id]
+  }
+
+  index "users_username_lower" {
+    unique = true
+    on {
+      expr = "lower(username)"
+    }
+  }
+
+  check "users_username_format" {
+    expr = "username IS NULL OR username ~ '^[A-Za-z0-9][A-Za-z0-9_-]{2,19}$'"
   }
 }
 

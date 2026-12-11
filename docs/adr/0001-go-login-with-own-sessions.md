@@ -64,8 +64,8 @@ that every site checks offline.**
 - Both cookies are HttpOnly, Secure and SameSite=Lax. The sites match the
   cookie by its exact name.
 - The access token is a JWS with EdDSA (Ed25519) and a key ID. It carries the
-  user ID, the session ID, the auth time, the display name, the avatar and
-  the admin flag.
+  user ID, the session ID, the auth time, the display name, the user name
+  (`usr`, when the user set one), the avatar and the admin flag.
 - The sites check it offline against `/.well-known/jwks.json`. The client
   package caches the keys for an hour, and fetches again for an unknown key
   ID, at most once a minute.

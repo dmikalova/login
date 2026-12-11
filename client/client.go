@@ -73,8 +73,10 @@ type User struct {
 	ID        string
 	SessionID string
 	Name      string
-	Avatar    *Avatar
-	Admin     bool
+	// Username is the unique user name, or "" for none.
+	Username string
+	Avatar   *Avatar
+	Admin    bool
 	// AuthTime is the time of the last interactive sign-in.
 	AuthTime time.Time
 	// Expires is when the access token expires.
@@ -161,6 +163,7 @@ func userOf(c *Claims) *User {
 		ID:        c.Subject,
 		SessionID: c.Session,
 		Name:      c.Name,
+		Username:  c.Username,
 		Avatar:    c.Avatar,
 		Admin:     c.Admin,
 		AuthTime:  time.Unix(c.AuthTime, 0),
