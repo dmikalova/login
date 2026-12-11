@@ -58,11 +58,39 @@ func (s *Server) setSession(w http.ResponseWriter, t auth.Tokens) {
 		)
 	}
 
+	s.setHint(w)
+}
+
+func (s *Server) setHint(w http.ResponseWriter) {
 	// A script reads the hint, so it is not HttpOnly.
 	http.SetCookie(w, &http.Cookie{
-		Name: hintCookie, Value: "1", Path: "/", Domain: s.o.CookieDomain, MaxAge: age,
-		Secure: true, SameSite: http.SameSiteLaxMode,
+		Name:   hintCookie,
+		Value:  "1",
+		Path:   "/",
+		Domain: s.o.CookieDomain,
+		MaxAge: int(
+			auth.SessionLifetime / time.Second,
+		),
+		Secure:   true,
+		SameSite: http.SameSiteLaxMode,
 	})
+}
+
+// keepHint sets the hint for a valid session that came without it. A
+// session from before the hint has none, and the sites show it as signed
+// out until the browser comes back here.
+func (s *Server) keepHint(w http.ResponseWriter, r *http.Request) {
+	if cookie(r, hintCookie) == "" {
+		s.setHint(w)
+	}
+}
+
+// dropHint clears the hint of a browser without a valid session, so the
+// sites stop asking for the account.
+func (s *Server) dropHint(w http.ResponseWriter, r *http.Request) {
+	if cookie(r, hintCookie) != "" {
+		clearCookie(w, hintCookie, "/", s.o.CookieDomain)
+	}
 }
 
 func (s *Server) clearSession(w http.ResponseWriter) {
@@ -131,6 +159,7 @@ func (s *Server) requireSession(
 ) {
 	c, sess, err := s.current(r)
 	if err == nil {
+		s.keepHint(w, r)
 		next(c, sess)
 
 		return
@@ -147,6 +176,7 @@ func (s *Server) requireSession(
 		return
 	}
 
+	s.dropHint(w, r)
 	http.Redirect(w, r, s.client.SignInURL(back), http.StatusSeeOther)
 }
 

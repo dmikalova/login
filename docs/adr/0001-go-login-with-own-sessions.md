@@ -71,6 +71,15 @@ that every site checks offline.**
   clears the avatar on the other sites. The service sets it with the
   access cookie and clears it with the access cookie. It is part of the
   sign-in, so it is strictly necessary (project-standards ADR 0012).
+- Without the cookie, the header script does not ask `/api/me`. A
+  signed-out page thus makes no request to the login host. The service
+  sets a missing cookie on each path that finds a valid session: the
+  sign-in page, `/api/me`, the account pages and refresh. A session from
+  before the cookie thus comes back with one click on Sign in. The sign-in
+  page sends an expired access token through refresh one time first. The
+  service clears the cookie on each path that finds no valid session, so a
+  stale cookie does not make the sites ask on each page. An expired access
+  token keeps the cookie, because the script refreshes it.
 - The access token is a JWS with EdDSA (Ed25519) and a key ID. It carries the
   user ID, the session ID, the auth time, the display name, the user name
   (`usr`, when the user set one), the avatar and the admin flag.

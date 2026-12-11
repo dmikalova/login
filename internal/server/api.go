@@ -85,6 +85,7 @@ func (s *Server) apiAuthed(next apiHandler) http.HandlerFunc {
 
 		switch {
 		case err == nil:
+			s.keepHint(w, r)
 			next(w, r, c, sess)
 		case errors.Is(err, client.ErrExpired):
 			writeJSON(
@@ -93,6 +94,8 @@ func (s *Server) apiAuthed(next apiHandler) http.HandlerFunc {
 				map[string]string{"error": "expired", "refresh": s.client.RefreshFetchURL()},
 			)
 		default:
+			// A stale hint would make the sites ask on every page.
+			s.dropHint(w, r)
 			writeJSON(
 				w,
 				http.StatusUnauthorized,

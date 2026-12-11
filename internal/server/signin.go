@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
 	"golang.org/x/oauth2"
 
+	"github.com/dmikalova/login/client"
 	"github.com/dmikalova/login/internal/auth"
 	"github.com/dmikalova/login/internal/seal"
 	"github.com/dmikalova/login/internal/store"
@@ -23,13 +25,15 @@ const (
 	ticketTTL = 5 * time.Minute
 )
 
+// refreshedParam marks a sign-in page URL that already went through
+// refresh, so a refresh that fails shows the page and does not loop.
+const refreshedParam = "refreshed"
+
 func (s *Server) signInPage(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 
 	// The page is only for a sign-in. A reauth asks a signed-in user again.
-	if q.Get("reauth") != "1" && s.meOf(r) != nil {
-		http.Redirect(w, r, s.o.Returns.Pick(q.Get("return")), http.StatusSeeOther)
-
+	if q.Get("reauth") != "1" && s.sendBack(w, r, q) {
 		return
 	}
 
@@ -39,6 +43,36 @@ func (s *Server) signInPage(w http.ResponseWriter, r *http.Request) {
 		http.StatusOK,
 		web.SignInPage(s.signInView(r, q.Get("return"), q.Get("reauth") == "1", "")),
 	)
+}
+
+// sendBack sends a browser with a live session to the return URL, and
+// reports whether it did. A session from before the hint cookie gets the
+// hint here, so one click on Sign in shows it on the sites again. An
+// expired access token goes through refresh first, once.
+func (s *Server) sendBack(w http.ResponseWriter, r *http.Request, q url.Values) bool {
+	_, _, err := s.current(r)
+
+	switch {
+	case err == nil:
+		s.keepHint(w, r)
+		http.Redirect(w, r, s.o.Returns.Pick(q.Get("return")), http.StatusSeeOther)
+
+		return true
+	case errors.Is(err, client.ErrExpired) && q.Get(refreshedParam) == "":
+		q.Set(refreshedParam, "1")
+		http.Redirect(
+			w,
+			r,
+			s.client.RefreshURL(s.o.BaseURL+r.URL.Path+"?"+q.Encode()),
+			http.StatusSeeOther,
+		)
+
+		return true
+	default:
+		s.dropHint(w, r)
+
+		return false
+	}
 }
 
 func (s *Server) signInView(
