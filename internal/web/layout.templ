@@ -9,7 +9,7 @@ import (
 // the menu and the dialogs. The content is in the middle of the screen. No
 // page loads a third-party resource.
 templ page(title string, me *Me) {
-	@layout.Shell(Site, layout.Page{Title: title, NoIndex: true}) {
+	@layout.Shell(Site, layout.Page{Title: title, NoIndex: true, Reader: me.reader()}) {
 		<main id="main" class="center">
 			{ children... }
 		</main>

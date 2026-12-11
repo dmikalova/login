@@ -3,6 +3,8 @@ package web
 import (
 	"time"
 
+	"github.com/dmikalova/mklv-ui/layout"
+
 	"github.com/dmikalova/login/client"
 )
 
@@ -103,4 +105,22 @@ type AccountView struct {
 // LogoutView is the sign-out page.
 type LogoutView struct {
 	Return string
+}
+
+// reader is the header state of a page with a signed-in user, so the
+// header shows the avatar in the first paint. A page without a user leaves
+// the state to the browser.
+func (m *Me) reader() *layout.Reader {
+	if m == nil || m.ID == "" {
+		return nil
+	}
+
+	return &layout.Reader{
+		SignedIn:   true,
+		Name:       m.Name,
+		Image:      m.Avatar.ImageURL(),
+		Style:      m.Avatar.ImageStyle(),
+		Admin:      m.Admin,
+		AccountURL: "/account",
+	}
 }
