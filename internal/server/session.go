@@ -17,6 +17,10 @@ const (
 	flowCookie    = "kf_oauth"
 	bindCookie    = "kf_email"
 	refreshPath   = "/refresh"
+	// hintCookie tells the scripts of the sites that a sign-in lives. It is
+	// "1" and holds no ID. The cached account state of a site shows only
+	// with it, so a sign-out on one site clears the avatar on the others.
+	hintCookie = "kf_signed_in"
 )
 
 // setCookie sets a cookie with the shared rules: HttpOnly, Secure and
@@ -30,9 +34,10 @@ func clearCookie(w http.ResponseWriter, name, path, domain string) {
 	setCookie(w, &http.Cookie{Name: name, Value: "", Path: path, Domain: domain, MaxAge: -1})
 }
 
-// setSession sets the access token cookie on the cookie domain and the
-// refresh cookie on the login host only. Both live as long as the rolling
-// session lifetime; the access token inside expires in 15 minutes.
+// setSession sets the access token cookie and the hint cookie on the cookie
+// domain, and the refresh cookie on the login host only. All live as long as
+// the rolling session lifetime; the access token inside expires in 15
+// minutes.
 func (s *Server) setSession(w http.ResponseWriter, t auth.Tokens) {
 	age := int(auth.SessionLifetime / time.Second)
 	setCookie(
@@ -52,11 +57,18 @@ func (s *Server) setSession(w http.ResponseWriter, t auth.Tokens) {
 			&http.Cookie{Name: refreshCookie, Value: t.Refresh, Path: refreshPath, MaxAge: age},
 		)
 	}
+
+	// A script reads the hint, so it is not HttpOnly.
+	http.SetCookie(w, &http.Cookie{
+		Name: hintCookie, Value: "1", Path: "/", Domain: s.o.CookieDomain, MaxAge: age,
+		Secure: true, SameSite: http.SameSiteLaxMode,
+	})
 }
 
 func (s *Server) clearSession(w http.ResponseWriter) {
 	clearCookie(w, client.CookieName, "/", s.o.CookieDomain)
 	clearCookie(w, refreshCookie, refreshPath, "")
+	clearCookie(w, hintCookie, "/", s.o.CookieDomain)
 }
 
 // cookie returns the value of the cookie with exactly this name.

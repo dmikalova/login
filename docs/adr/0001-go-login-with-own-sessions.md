@@ -59,10 +59,18 @@ that every site checks offline.**
 | ------------ | --------------------------------------------- | ---------------------------- |
 | Access token | `kf_session` cookie on `.keyforge.cards`      | 15 minutes inside the token  |
 | Refresh      | `kf_refresh` cookie, login host, `/refresh`   | Rolling, 1 year without use  |
+| Hint         | `kf_signed_in` cookie on `.keyforge.cards`    | Same as the access cookie    |
 | Session      | `login.sessions` row                          | Rolling, 1 year without use  |
 
-- Both cookies are HttpOnly, Secure and SameSite=Lax. The sites match the
-  cookie by its exact name.
+- The `kf_session` and `kf_refresh` cookies are HttpOnly, Secure and
+  SameSite=Lax. The sites match the cookie by its exact name.
+- The `kf_signed_in` cookie is `1` while a sign-in lives. It holds no ID.
+  It is Secure and SameSite=Lax, but not HttpOnly: the account cache of
+  mklv-ui reads it. The cache shows the last known avatar before the first
+  paint, only when the cookie is there. So a sign-out on one site also
+  clears the avatar on the other sites. The service sets it with the
+  access cookie and clears it with the access cookie. It is part of the
+  sign-in, so it is strictly necessary (project-standards ADR 0012).
 - The access token is a JWS with EdDSA (Ed25519) and a key ID. It carries the
   user ID, the session ID, the auth time, the display name, the user name
   (`usr`, when the user set one), the avatar and the admin flag.

@@ -115,7 +115,8 @@ A site needs no database and no secret. It needs the `client` package.
    ```
 
 8. Add the cookies to the privacy section of the site: `kf_session` (the
-   sign-in, up to one year, renewed on each visit).
+   sign-in, up to one year, renewed on each visit) and `kf_signed_in` (a
+   mark of the sign-in with no ID, for the account cache of the header).
 
 ### The Account dialog of the shared header
 
