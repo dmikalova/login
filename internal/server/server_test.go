@@ -153,7 +153,12 @@ func newHarness(t *testing.T) *harness {
 		AdminHost:    "admin.keyforge.cards",
 		CookieDomain: "keyforge.cards",
 		Returns: Returns{
-			Hosts:   []string{"keyforge.cards", "chains.keyforge.cards", "login.keyforge.cards"},
+			Hosts: []string{
+				"keyforge.cards",
+				"chains.keyforge.cards",
+				"login.keyforge.cards",
+				"amasser.keyforge.cards",
+			},
 			Default: "https://keyforge.cards/",
 		},
 		Now: clock,
@@ -960,5 +965,52 @@ func TestChooserOnlyForLink(t *testing.T) {
 	w = b.post(base+"/start/google", url.Values{"intent": {"link"}})
 	if !strings.Contains(w.Header().Get("Location"), "choose=1") {
 		t.Fatalf("link did not ask for the chooser: %d %s", w.Code, w.Header().Get("Location"))
+	}
+}
+
+func TestExtensionConnect(t *testing.T) {
+	h := newHarness(t)
+	b := h.browser(t)
+	b.signIn("https://keyforge.cards/")
+
+	amasser := map[string]string{"Origin": "https://amasser.keyforge.cards"}
+
+	w := b.do(http.MethodPost, base+"/api/extension/token", nil, amasser)
+	if w.Code != http.StatusOK ||
+		w.Header().Get("Access-Control-Allow-Origin") != "https://amasser.keyforge.cards" {
+		t.Fatalf("token: %d %v %s", w.Code, w.Header(), w.Body)
+	}
+
+	var got struct{ Token string }
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || got.Token == "" {
+		t.Fatalf("token body %s: %v", w.Body, err)
+	}
+
+	// The extension has no cookies and an extension origin.
+	ext := h.browser(t)
+	bearer := map[string]string{
+		"Authorization": "Bearer " + got.Token,
+		"Origin":        "chrome-extension://abc",
+	}
+
+	w = ext.do(http.MethodPost, base+"/api/extension/access", nil, bearer)
+	if w.Code != http.StatusOK || !bytes.Contains(w.Body.Bytes(), []byte(`"expiresIn":900`)) {
+		t.Fatalf("access: %d %s", w.Code, w.Body)
+	}
+
+	w = ext.do(http.MethodPost, base+"/api/extension/revoke", nil, bearer)
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("revoke: %d %s", w.Code, w.Body)
+	}
+
+	w = ext.do(http.MethodPost, base+"/api/extension/access", nil, bearer)
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("access after revoke: %d %s", w.Code, w.Body)
+	}
+
+	// No token without a session.
+	w = h.browser(t).do(http.MethodPost, base+"/api/extension/token", nil, amasser)
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("token without a session: %d", w.Code)
 	}
 }

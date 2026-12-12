@@ -303,6 +303,95 @@ func TestRefreshRotation(t *testing.T) {
 	}
 }
 
+func TestUseLongToken(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			u, _ := newUser(t, s, ProviderGoogle, "g-l", "", false)
+			web := newSession(t, s, u.ID, "web")
+
+			ext := Session{
+				ID:         NewID(),
+				UserID:     u.ID,
+				Provider:   "extension",
+				AuthTime:   t0,
+				CreatedAt:  t0,
+				LastUsedAt: t0,
+				ExpiresAt:  t0.Add(time.Hour),
+			}
+			if err := s.CreateSession(ctx, ext, hash("ext")); err != nil {
+				t.Fatal(err)
+			}
+
+			now := t0.Add(30 * time.Minute)
+
+			got, err := s.UseLongToken(ctx, hash("ext"), "extension", now, 24*time.Hour)
+			if err != nil || got.ID != ext.ID || !got.ExpiresAt.Equal(now.Add(24*time.Hour)) ||
+				!got.LastUsedAt.Equal(now) {
+				t.Fatalf("use: %v %+v", err, got)
+			}
+
+			// The token does not rotate: a second use works.
+			if _, err := s.UseLongToken(
+				ctx,
+				hash("ext"),
+				"extension",
+				now.Add(time.Hour),
+				24*time.Hour,
+			); err != nil {
+				t.Fatalf("second use: %v", err)
+			}
+
+			if _, err := s.UseLongToken(
+				ctx,
+				hash("web"),
+				"extension",
+				now,
+				24*time.Hour,
+			); !errors.Is(
+				err,
+				ErrNotFound,
+			) {
+				t.Fatalf("browser token: %v", err)
+			}
+
+			if got, _ := s.Session(ctx, web.ID); !got.ExpiresAt.Equal(web.ExpiresAt) {
+				t.Fatal("a refused use changed the browser session")
+			}
+
+			if _, err := s.UseLongToken(
+				ctx,
+				hash("ext"),
+				"extension",
+				now.Add(30*time.Hour),
+				24*time.Hour,
+			); !errors.Is(
+				err,
+				ErrNotFound,
+			) {
+				t.Fatalf("expired: %v", err)
+			}
+
+			if err := s.RevokeSession(ctx, ext.ID, now); err != nil {
+				t.Fatal(err)
+			}
+
+			if _, err := s.UseLongToken(
+				ctx,
+				hash("ext"),
+				"extension",
+				now.Add(time.Hour),
+				24*time.Hour,
+			); !errors.Is(
+				err,
+				ErrNotFound,
+			) {
+				t.Fatalf("revoked: %v", err)
+			}
+		})
+	}
+}
+
 func TestEmailTokensAndChallenges(t *testing.T) {
 	for name, s := range stores(t) {
 		t.Run(name, func(t *testing.T) {

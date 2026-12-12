@@ -404,6 +404,33 @@ func (m *Memory) RotateRefresh(
 	return s, Rotated, nil
 }
 
+// UseLongToken implements Store.
+func (m *Memory) UseLongToken(
+	_ context.Context,
+	hash []byte,
+	provider string,
+	now time.Time,
+	lifetime time.Duration,
+) (Session, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	r, ok := m.refresh[string(hash)]
+	if !ok || !r.used.IsZero() {
+		return Session{}, ErrNotFound
+	}
+
+	s, ok := m.sessions[r.session]
+	if !ok || !s.Active(now) || s.Provider != provider {
+		return Session{}, ErrNotFound
+	}
+
+	s.LastUsedAt, s.ExpiresAt = now, now.Add(lifetime)
+	m.sessions[s.ID] = s
+
+	return s, nil
+}
+
 // RevokeSession implements Store.
 func (m *Memory) RevokeSession(_ context.Context, id string, now time.Time) error {
 	m.mu.Lock()

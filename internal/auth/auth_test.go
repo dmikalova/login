@@ -530,3 +530,52 @@ func TestCleanNameAndEmail(t *testing.T) {
 		t.Fatal(e, err)
 	}
 }
+
+func TestExtensionToken(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	u, _ := f.svc.SignIn(ctx, External{Provider: store.ProviderGoogle, Subject: "g", Name: "Ada"})
+	web, _ := f.svc.NewSession(ctx, u.ID, store.ProviderGoogle)
+
+	tok, err := f.svc.NewExtensionToken(ctx, web.Session)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// The token works again and again: it does not rotate.
+	for i := range 3 {
+		*f.now = t0.Add(time.Duration(i) * time.Hour)
+
+		access, got, err := f.svc.ExtensionAccess(ctx, tok)
+		if err != nil || access == "" || got.ID != u.ID {
+			t.Fatalf("use %d: %v", i, err)
+		}
+	}
+
+	// Each use moves the expiry: a year after the last use it still works.
+	*f.now = t0.Add(2*time.Hour + SessionLifetime - time.Minute)
+	if _, _, err := f.svc.ExtensionAccess(ctx, tok); err != nil {
+		t.Fatalf("a used token must last: %v", err)
+	}
+
+	// A browser refresh token is not an extension token.
+	if _, _, err := f.svc.ExtensionAccess(ctx, web.Refresh); !errors.Is(err, ErrNoSession) {
+		t.Fatalf("browser token: %v", err)
+	}
+
+	if err := f.svc.RevokeExtensionToken(ctx, tok); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, _, err := f.svc.ExtensionAccess(ctx, tok); !errors.Is(err, ErrNoSession) {
+		t.Fatalf("revoked token: %v", err)
+	}
+
+	// Sign out everywhere also ends an extension session.
+	tok2, _ := f.svc.NewExtensionToken(ctx, web.Session)
+	_ = f.svc.LogoutAll(ctx, u.ID)
+
+	if _, _, err := f.svc.ExtensionAccess(ctx, tok2); !errors.Is(err, ErrNoSession) {
+		t.Fatalf("after sign out everywhere: %v", err)
+	}
+}

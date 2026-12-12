@@ -458,6 +458,18 @@ func TestCrossOrigin(t *testing.T) {
 		},
 		{"no headers", http.MethodDelete, nil, http.StatusForbidden},
 		{
+			"bearer token from an extension",
+			http.MethodPost,
+			map[string]string{"Authorization": "Bearer abc", "Origin": "chrome-extension://xyz"},
+			http.StatusNoContent,
+		},
+		{
+			"empty bearer token",
+			http.MethodPost,
+			map[string]string{"Authorization": "Bearer ", "Origin": "https://evil.example"},
+			http.StatusForbidden,
+		},
+		{
 			"cross-site fetch metadata",
 			http.MethodPost,
 			map[string]string{"Sec-Fetch-Site": "cross-site", "Origin": "https://evil.example"},
@@ -528,5 +540,44 @@ func TestVersionHandler(t *testing.T) {
 
 	if strings.TrimSpace(w.Body.String()) != `{"version":"v1.2.3"}` {
 		t.Fatal(w.Body.String())
+	}
+}
+
+func TestCrossOriginBearerWithCookie(t *testing.T) {
+	h := CrossOrigin(OriginPolicy{})(http.HandlerFunc(
+		func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) },
+	))
+
+	// A browser sends the cookie on its own, so the header does not prove
+	// that the request is not forged.
+	r := httptest.NewRequest(http.MethodPost, "https://decks.keyforge.cards/x", nil)
+	r.Header.Set("Authorization", "Bearer abc")
+	r.Header.Set("Origin", "https://evil.example")
+	r.AddCookie(&http.Cookie{Name: CookieName, Value: "t"})
+
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("code %d", w.Code)
+	}
+}
+
+func TestAuthenticateBearer(t *testing.T) {
+	now := t0.Add(time.Minute)
+	c, priv := testClient(t, &now)
+	tok := sign(t, priv, "k1", claims())
+
+	r := httptest.NewRequest(http.MethodPost, "https://decks.keyforge.cards/api/x", nil)
+	r.Header.Set("Authorization", "Bearer "+tok)
+
+	if u, s := c.Authenticate(r); u == nil || u.ID != "user-1" || s != SignedIn {
+		t.Fatalf("bearer: %+v %v", u, s)
+	}
+
+	r.Header.Set("Authorization", "Bearer garbage")
+
+	if u, s := c.Authenticate(r); u != nil || s != Anonymous {
+		t.Fatalf("bad bearer: %+v %v", u, s)
 	}
 }

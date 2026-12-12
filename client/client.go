@@ -137,14 +137,22 @@ func WithUser(ctx context.Context, u *User) context.Context {
 	return context.WithValue(ctx, ctxKey{}, ctxValue{user: u, state: s})
 }
 
-// Authenticate reads the access token cookie of a request.
+// Authenticate reads the access token of a request: the kf_session
+// cookie, or without the cookie an Authorization: Bearer header. The
+// Amasser extension sends the header.
 func (c *Client) Authenticate(r *http.Request) (*User, State) {
-	ck, err := r.Cookie(CookieName)
-	if err != nil || ck.Name != CookieName {
+	token := ""
+	if ck, err := r.Cookie(CookieName); err == nil && ck.Name == CookieName {
+		token = ck.Value
+	} else {
+		token = BearerToken(r)
+	}
+
+	if token == "" {
 		return nil, Anonymous
 	}
 
-	claims, err := c.verifier.Verify(r.Context(), ck.Value)
+	claims, err := c.verifier.Verify(r.Context(), token)
 
 	switch {
 	case err == nil:

@@ -345,6 +345,8 @@ func (s *Server) providerLabel(id string) string {
 		return "Discord"
 	case store.ProviderEmail:
 		return "Email"
+	case auth.ExtensionProvider:
+		return "Amasser extension"
 	}
 
 	return id

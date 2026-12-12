@@ -190,6 +190,17 @@ type Store interface {
 		now time.Time,
 		grace, lifetime time.Duration,
 	) (Session, Rotation, error)
+	// UseLongToken uses the refresh token of a session of the given
+	// provider without a rotation, and moves the session expiry to
+	// now+lifetime. An unknown, used, expired or revoked token, or a
+	// session of another provider, gives ErrNotFound.
+	UseLongToken(
+		ctx context.Context,
+		hash []byte,
+		provider string,
+		now time.Time,
+		lifetime time.Duration,
+	) (Session, error)
 	RevokeSession(ctx context.Context, id string, now time.Time) error
 	RevokeUserSessions(ctx context.Context, userID string, now time.Time) error
 

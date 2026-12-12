@@ -74,6 +74,10 @@ A site needs no database and no secret. It needs the `client` package.
      as anonymous, and `client.StateFrom(ctx)` gives `client.Expired`.
    - `CrossOrigin` refuses a POST, PUT, PATCH or DELETE from another origin.
      Put it on every site, also for the Datastar POSTs.
+   - `Middleware` also reads `Authorization: Bearer <access token>` when
+     there is no cookie. The Amasser extension uses it. `CrossOrigin` lets a
+     Bearer request with no cookie through, because a browser never adds
+     that header to a forged request.
 
 3. Read the user in a handler:
 
@@ -131,6 +135,18 @@ dialog calls the JSON API of the login service with
   `GET /api/export` and `DELETE /api/me` do the rest.
 - A 401 with `{"error": "expired"}` means: `POST /refresh` with credentials,
   then call again.
+
+### The Amasser extension
+
+The extension keeps its own long token. The token is a session of the
+provider `extension`: the account page lists it, and the user can revoke it.
+
+- `POST /api/extension/token` (from amasser.keyforge.cards, with the
+  session cookie) makes a new extension token.
+- `POST /api/extension/access` (with `Authorization: Bearer <extension
+  token>`) gives a 15-minute access token and the user. Each use keeps the
+  session alive for one more year. A dead token gets 401 `signed_out`.
+- `POST /api/extension/revoke` (with the same header) ends the session.
 
 ## Configuration
 

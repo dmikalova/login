@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 )
 
 // OriginPolicy lists the origins that may send a state-changing request.
@@ -58,6 +59,31 @@ func RequestOrigin(r *http.Request) string {
 	return ref.Scheme + "://" + ref.Host
 }
 
+// BearerToken returns the token of an Authorization: Bearer header, or "".
+func BearerToken(r *http.Request) string {
+	const prefix = "Bearer "
+
+	h := r.Header.Get("Authorization")
+	if len(h) <= len(prefix) || !strings.EqualFold(h[:len(prefix)], prefix) {
+		return ""
+	}
+
+	return strings.TrimSpace(h[len(prefix):])
+}
+
+// bearerOnly reports whether a request has a Bearer token and no session
+// cookie. A browser never sends such a header on its own, so a forged
+// cross-origin request cannot carry it.
+func bearerOnly(r *http.Request) bool {
+	if BearerToken(r) == "" {
+		return false
+	}
+
+	_, err := r.Cookie(CookieName)
+
+	return err != nil
+}
+
 // CrossOrigin returns middleware that refuses a state-changing request
 // (not GET, HEAD or OPTIONS) from another origin, with 403. It works with
 // SameSite=Lax cookies: Lax stops a cross-site POST from carrying the
@@ -65,13 +91,14 @@ func RequestOrigin(r *http.Request) string {
 // an attacker page that the browser does not mark.
 //
 // A request passes when Sec-Fetch-Site is "same-origin", or when its
-// Origin (or, without Origin, its Referer) is in the policy. A request
-// with neither header fails.
+// Origin (or, without Origin, its Referer) is in the policy, or when it
+// has a Bearer token and no session cookie. A request with none of these
+// fails.
 func CrossOrigin(p OriginPolicy) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if safeMethod(r.Method) || r.Header.Get("Sec-Fetch-Site") == "same-origin" ||
-				p.Allows(RequestOrigin(r)) {
+				p.Allows(RequestOrigin(r)) || bearerOnly(r) {
 				next.ServeHTTP(w, r)
 
 				return

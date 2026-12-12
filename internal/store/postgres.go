@@ -587,6 +587,29 @@ func (p *Postgres) revokeReused(ctx context.Context, oldHash []byte, now time.Ti
 	return ErrReused
 }
 
+// UseLongToken implements Store.
+func (p *Postgres) UseLongToken(
+	ctx context.Context,
+	hash []byte,
+	provider string,
+	now time.Time,
+	lifetime time.Duration,
+) (Session, error) {
+	return scanSession(p.pool.QueryRow(
+		ctx,
+		`UPDATE login.sessions s SET last_used_at = $3, expires_at = $4
+		FROM login.refresh_tokens t
+		WHERE t.token_hash = $1 AND t.used_at IS NULL AND t.session_id = s.id
+			AND s.provider = $2 AND s.revoked_at IS NULL AND s.expires_at > $3
+		RETURNING s.id::text, s.user_id::text, s.provider, s.auth_time, s.created_at,
+			s.last_used_at, s.expires_at, COALESCE(s.revoked_at, 'epoch'::timestamptz)`,
+		hash,
+		provider,
+		now,
+		now.Add(lifetime),
+	))
+}
+
 // RevokeSession implements Store.
 func (p *Postgres) RevokeSession(ctx context.Context, id string, now time.Time) error {
 	if !validID(id) {

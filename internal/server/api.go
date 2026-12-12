@@ -44,6 +44,7 @@ func (s *Server) apiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/export", s.cors(s.apiAuthed(s.apiExport)))
 	mux.HandleFunc("POST /api/view", s.cors(s.apiView))
 	mux.HandleFunc("OPTIONS /api/", s.cors(nil))
+	s.extensionRoutes(mux)
 }
 
 // cors answers CORS for the allowed origins only, with credentials. A nil
