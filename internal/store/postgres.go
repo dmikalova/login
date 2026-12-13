@@ -414,9 +414,24 @@ func (p *Postgres) FindUsers(ctx context.Context, query string) ([]User, error) 
 	} else {
 		rows, err = p.pool.Query(ctx,
 			`SELECT `+userCols+` FROM login.users WHERE id IN (
-			   SELECT user_id FROM login.identities WHERE email = $1) ORDER BY created_at LIMIT 20`, q)
+			   SELECT user_id FROM login.identities WHERE email = $1) OR lower(username) = $1
+			 ORDER BY created_at LIMIT 20`, q)
 	}
 
+	if err != nil {
+		return nil, err
+	}
+
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (User, error) { return scanUser(r) })
+}
+
+// UsersWithRole implements Store.
+func (p *Postgres) UsersWithRole(ctx context.Context, role string) ([]User, error) {
+	rows, err := p.pool.Query(
+		ctx,
+		`SELECT `+userCols+` FROM login.users WHERE $1 = ANY(roles) ORDER BY lower(display_name), id`,
+		role,
+	)
 	if err != nil {
 		return nil, err
 	}

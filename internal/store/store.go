@@ -179,8 +179,10 @@ type Store interface {
 	DeleteIdentity(ctx context.Context, userID, identityID string) error
 	// DeleteUser removes the user and every row that belongs to the user.
 	DeleteUser(ctx context.Context, id string) error
-	// FindUsers finds users by user ID or by email.
+	// FindUsers finds users by user ID, by email or by user name.
 	FindUsers(ctx context.Context, query string) ([]User, error)
+	// UsersWithRole returns the users with a site role, by display name.
+	UsersWithRole(ctx context.Context, role string) ([]User, error)
 	UserCount(ctx context.Context) (int, error)
 
 	CreateSession(ctx context.Context, s Session, refreshHash []byte) error

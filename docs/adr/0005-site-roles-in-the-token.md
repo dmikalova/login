@@ -16,8 +16,13 @@ stores them on the user and puts them in the access token. A site checks
 them offline with the client package.**
 
 - The roles are fixed in `client.Roles`: `rulings-judge` and
-  `rulings-editor`. Add a role there. The admin hub shows each role as a
-  checkbox, and ignores a role that is not in the list.
+  `rulings-editor`. Add a role there, with its description in
+  `roleDescriptions`. A role is site wide: every keyforge.cards site can
+  check it.
+- The Roles page of the admin hub lists each role and its users. An admin
+  adds a user by user ID, email or user name, and removes a user. The Users
+  page also shows the roles of a user as checkboxes. Both ignore a role that
+  is not in the list.
 - The roles are the `roles` column (`text[]`) of `login.users`. Only
   `Store.SetRoles` changes them. A profile update keeps them.
 - The access token has the claim `rol` with the roles. A role change reaches

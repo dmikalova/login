@@ -46,7 +46,7 @@ login.keyforge.cards:
 
 admin.keyforge.cards: overview (accounts, sign-ins per provider per day, the
 site status panel), the page view counts of the sites (Traffic, ADR 0002),
-user lookup with export, delete and the site roles (ADR 0005), the audit log, the link previews and
+user lookup with export and delete, the site roles (Roles, ADR 0005), the audit log, the link previews and
 tiles of each site, and the house themes in dark and light.
 Each site keeps its own feedback on its own `/admin` pages.
 

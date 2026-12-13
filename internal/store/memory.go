@@ -311,7 +311,7 @@ func (m *Memory) FindUsers(_ context.Context, query string) ([]User, error) {
 	var out []User
 
 	for _, u := range m.users {
-		match := u.ID == q
+		match := u.ID == q || (u.Username != "" && strings.EqualFold(u.Username, q))
 
 		for _, id := range m.identities {
 			if id.UserID == u.ID && id.Email != "" && id.Email == q {
@@ -323,6 +323,30 @@ func (m *Memory) FindUsers(_ context.Context, query string) ([]User, error) {
 			out = append(out, u)
 		}
 	}
+
+	return out, nil
+}
+
+// UsersWithRole implements Store.
+func (m *Memory) UsersWithRole(_ context.Context, role string) ([]User, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	var out []User
+
+	for _, u := range m.users {
+		if slices.Contains(u.Roles, role) {
+			out = append(out, u)
+		}
+	}
+
+	slices.SortFunc(out, func(a, b User) int {
+		if c := strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)); c != 0 {
+			return c
+		}
+
+		return strings.Compare(a.ID, b.ID)
+	})
 
 	return out, nil
 }

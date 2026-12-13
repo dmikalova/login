@@ -44,6 +44,20 @@ type AdminUser struct {
 	Roles      []RoleRow
 }
 
+// RoleGroup is one site role and the users who have it.
+type RoleGroup struct {
+	Name        string
+	Description string
+	Members     []RoleMember
+}
+
+// RoleMember is one user with a site role.
+type RoleMember struct {
+	ID       string
+	Name     string
+	Username string
+}
+
 // RoleRow is one site role on the admin hub, and whether the user has it.
 type RoleRow struct {
 	Name string
@@ -74,6 +88,8 @@ type AdminView struct {
 
 	Query string
 	Users []AdminUser
+
+	Roles []RoleGroup
 
 	Audit []AuditRow
 

@@ -762,6 +762,15 @@ func TestRoles(t *testing.T) {
 				t.Fatalf("roles after an update %v", got.Roles)
 			}
 
+			with, err := s.UsersWithRole(ctx, "a")
+			if err != nil || len(with) != 1 || with[0].ID != u.ID {
+				t.Fatalf("users with the role %v, %v", with, err)
+			}
+
+			if with, _ := s.UsersWithRole(ctx, "c"); len(with) != 0 {
+				t.Fatalf("users with no role %v", with)
+			}
+
 			if err := s.SetRoles(ctx, u.ID, nil); err != nil {
 				t.Fatal(err)
 			}
@@ -772,6 +781,25 @@ func TestRoles(t *testing.T) {
 
 			if err := s.SetRoles(ctx, NewID(), []string{"a"}); !errors.Is(err, ErrNotFound) {
 				t.Fatalf("unknown user: %v", err)
+			}
+		})
+	}
+}
+
+func TestFindUsersByUsername(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			u, _ := newUser(t, s, ProviderGoogle, "g-find", "find@example.com", true)
+			u.Username = "Ada_Lovelace"
+
+			if err := s.UpdateUser(ctx, u); err != nil {
+				t.Fatal(err)
+			}
+
+			got, err := s.FindUsers(ctx, "ada_lovelace")
+			if err != nil || len(got) != 1 || got[0].ID != u.ID {
+				t.Fatalf("by user name %v, %v", got, err)
 			}
 		})
 	}

@@ -13,6 +13,7 @@ templ AdminPage(v AdminView) {
 			@adminInboxLink(v)
 			@adminLink(v, "traffic", "Traffic")
 			@adminLink(v, "users", "Users")
+			@adminLink(v, "roles", "Roles")
 			@adminLink(v, "audit", "Audit log")
 			@adminLink(v, "previews", "Previews")
 			@adminLink(v, "themes", "Themes")
@@ -34,6 +35,8 @@ templ AdminPage(v AdminView) {
 				@adminTraffic(v)
 			case "users":
 				@adminUsers(v)
+			case "roles":
+				@adminRoles(v)
 			case "audit":
 				@adminAudit(v)
 			case "previews":
@@ -249,10 +252,10 @@ templ adminTraffic(v AdminView) {
 templ adminUsers(v AdminView) {
 	<section class="panel">
 		<h1>Users</h1>
-		<p class="muted">Find a user by user ID or email address, for a data request.</p>
+		<p class="muted">Find a user by user ID, email address or user name, for a data request.</p>
 		<form method="get" action={ templ.SafeURL(v.Base + "/users") } class="inline" role="search">
-			<label for="q" class="sr">User ID or email</label>
-			<input id="q" name="q" value={ v.Query } placeholder="User ID or email" maxlength="254"/>
+			<label for="q" class="sr">User ID, email or user name</label>
+			<input id="q" name="q" value={ v.Query } placeholder="User ID, email or user name" maxlength="254"/>
 			<button type="submit">Find</button>
 		</form>
 		if v.Query != "" && len(v.Users) == 0 {
@@ -287,6 +290,44 @@ templ adminUsers(v AdminView) {
 					<button type="submit" class="danger">Delete user</button>
 				</form>
 			</div>
+		</section>
+	}
+}
+
+templ adminRoles(v AdminView) {
+	<section class="panel">
+		<h1>Roles</h1>
+		<p class="muted">A site role gives a user rights on every keyforge.cards site that checks it. A change reaches the user within 15 minutes.</p>
+	</section>
+	for _, g := range v.Roles {
+		<section class="panel">
+			<h2>{ g.Name }</h2>
+			<p class="muted">{ g.Description }</p>
+			if len(g.Members) == 0 {
+				<p class="muted">No user has this role.</p>
+			}
+			<ul class="identities">
+				for _, m := range g.Members {
+					<li>
+						<span>
+							<strong>{ m.Name }</strong>
+							if m.Username != "" {
+								{ " @" + m.Username }
+							}
+							{ " " }<code>{ m.ID }</code>
+						</span>
+						<form method="post" action={ templ.SafeURL(v.Base + "/roles/" + g.Name + "/remove") }>
+							<input type="hidden" name="user_id" value={ m.ID }/>
+							<button type="submit" class="danger">Remove</button>
+						</form>
+					</li>
+				}
+			</ul>
+			<form method="post" action={ templ.SafeURL(v.Base + "/roles/" + g.Name + "/add") } class="inline">
+				<label for={ "add-" + g.Name } class="sr">User ID, email or user name</label>
+				<input id={ "add-" + g.Name } name="user" placeholder="User ID, email or user name" maxlength="254" required autocomplete="off"/>
+				<button type="submit">Add</button>
+			</form>
 		</section>
 	}
 }
