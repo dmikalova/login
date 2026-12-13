@@ -336,11 +336,11 @@ templ adminAudit(v AdminView) {
 	<section class="panel">
 		<h1>Audit log</h1>
 		<table>
-			<thead><tr><th>Time (UTC)</th><th>Action</th><th>Actor</th><th>Target</th><th>Detail</th></tr></thead>
+			<thead><tr><th>Time</th><th>Action</th><th>Actor</th><th>Target</th><th>Detail</th></tr></thead>
 			<tbody>
 				for _, a := range v.Audit {
 					<tr>
-						<td>{ a.At.UTC().Format("2006-01-02 15:04") }</td>
+						<td>{ when(ctx, a.At) }</td>
 						<td>{ a.Action }</td>
 						<td><code>{ a.Actor }</code></td>
 						<td><code>{ a.Target }</code></td>
@@ -439,7 +439,7 @@ templ adminInbox(v AdminView) {
 		} else {
 			<table class="inbox">
 				<thead>
-					<tr><th>Item</th><th>Received (UTC)</th><th>State</th></tr>
+					<tr><th>Item</th><th>Received</th><th>State</th></tr>
 				</thead>
 				<tbody>
 					for _, it := range v.Inbox {
@@ -453,7 +453,7 @@ templ adminInbox(v AdminView) {
 									}
 								</span>
 							</td>
-							<td>{ utc(it.CreatedAt) }</td>
+							<td>{ when(ctx, it.CreatedAt) }</td>
 							<td>
 								if it.Resolved() {
 									<span class="muted">resolved</span>
@@ -480,10 +480,10 @@ templ adminInboxItem(v AdminView, it InboxRow) {
 			if it.Site != "" {
 				· { it.Site }
 			}
-			· received { utc(it.CreatedAt) } UTC
+			· received { when(ctx, it.CreatedAt) }
 		</p>
 		if it.Resolved() {
-			<p class="ok">Resolved { utc(it.ResolvedAt) } UTC by <code>{ it.ResolvedBy }</code>.</p>
+			<p class="ok">Resolved { when(ctx, it.ResolvedAt) } by <code>{ it.ResolvedBy }</code>.</p>
 		}
 		<div class="row">
 			if it.Resolved() {

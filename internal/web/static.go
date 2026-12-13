@@ -38,6 +38,8 @@ var Site = func() *layout.Site {
 		Credits: []layout.Credit{kfui.CreditMasterVault},
 		Styles:  []string{"css/app.css"},
 		Scripts: []string{"js/pow.js", "js/account.js"},
+		// The tz cookie gives the admin pages the time zone of the reader.
+		TZ: true,
 	})
 	if err != nil {
 		panic(err)

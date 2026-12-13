@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"net/url"
 	"strconv"
 	"strings"
@@ -268,8 +269,25 @@ var inboxFilters = []struct{ Show, Label string }{
 	{"all", "All"},
 }
 
-// utc formats a time for the admin pages.
-func utc(t time.Time) string { return t.UTC().Format("2006-01-02 15:04") }
+// zoneKey is the context key of the time zone of the reader.
+type zoneKey struct{}
+
+// WithZone returns ctx with the time zone in which the admin pages show
+// the times.
+func WithZone(ctx context.Context, loc *time.Location) context.Context {
+	return context.WithValue(ctx, zoneKey{}, loc)
+}
+
+// when formats a time for the admin pages in the zone of the reader, with
+// the zone abbreviation. Without a zone it is UTC.
+func when(ctx context.Context, t time.Time) string {
+	loc, ok := ctx.Value(zoneKey{}).(*time.Location)
+	if !ok || loc == nil {
+		loc = time.UTC
+	}
+
+	return t.In(loc).Format("2006-01-02 15:04 MST")
+}
 
 // IsLink reports whether the value of the field is an https URL, such as
 // the page of a feedback message.

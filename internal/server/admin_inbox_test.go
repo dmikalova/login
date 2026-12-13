@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dmikalova/login/client"
 	"github.com/dmikalova/login/internal/store"
@@ -223,5 +224,32 @@ func TestSNSBodyLimit(t *testing.T) {
 
 	if read != len(body) {
 		t.Fatalf("the SNS hook read %d of %d bytes (status %d)", read, len(body), w.Code)
+	}
+}
+
+// TestAdminLocalTime checks that the admin pages show the times in the
+// zone of the tz cookie, and in UTC without it.
+func TestAdminLocalTime(t *testing.T) {
+	h := newHarness(t)
+	b, _ := adminBrowser(t, h)
+
+	at := time.Date(2026, 12, 13, 20, 30, 0, 0, time.UTC)
+	if _, err := h.store.AddInboxItem(context.Background(), store.InboxItem{
+		Kind: store.InboxEmail, Title: "Hello", Body: "Hi", CreatedAt: at,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	page := func() string {
+		return adminRequest(b, "/inbox?show=all", http.MethodGet, nil).Body.String()
+	}
+
+	if got := page(); !strings.Contains(got, "2026-12-13 20:30 UTC") {
+		t.Error("no UTC time without the tz cookie")
+	}
+
+	b.cookies["tz"] = "America/Los_Angeles"
+	if got := page(); !strings.Contains(got, "2026-12-13 12:30 PST") {
+		t.Error("no local time with the tz cookie")
 	}
 }

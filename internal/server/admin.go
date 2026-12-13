@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/dmikalova/mklv-ui/layout"
+	"github.com/dmikalova/mklv-ui/localday"
 
 	"github.com/dmikalova/login/client"
 	"github.com/dmikalova/login/internal/store"
@@ -46,7 +47,7 @@ func (s *Server) adminRoutes() http.Handler {
 	// Every other path gets the 404 page: the overview with a notice.
 	pages.Handle("GET /", layout.NotFoundView(http.HandlerFunc(s.adminOverview)))
 
-	guarded := s.client.Middleware(s.client.RequireAdmin(s.adminCheck(pages)))
+	guarded := s.client.Middleware(s.client.RequireAdmin(s.adminCheck(withZone(pages))))
 	guarded = client.CrossOrigin(
 		client.OriginPolicy{Origins: []string{"https://" + s.o.AdminHost}, Dev: s.o.Dev},
 	)(
@@ -415,4 +416,13 @@ func (s *Server) adminStatic(section string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		s.render(w, r, http.StatusOK, web.AdminPage(s.adminView(r, section)))
 	}
+}
+
+// withZone gives the admin pages the time zone of the tz cookie, so they
+// show the times in the local time of the reader.
+func withZone(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Add("Vary", "Cookie")
+		next.ServeHTTP(w, r.WithContext(web.WithZone(r.Context(), localday.Zone(r))))
+	})
 }
