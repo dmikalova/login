@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"os"
+	"slices"
 	"testing"
 	"time"
 )
@@ -731,6 +732,46 @@ func TestPageViewNotFound(t *testing.T) {
 
 			if len(marks) != 2 || !marks["/nope"] || marks["/"] {
 				t.Fatalf("marks %v", marks)
+			}
+		})
+	}
+}
+
+func TestRoles(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			u, _ := newUser(t, s, ProviderGoogle, "g-roles", "roles@example.com", true)
+
+			if err := s.SetRoles(ctx, u.ID, []string{"b", "a", "b"}); err != nil {
+				t.Fatal(err)
+			}
+
+			got, err := s.User(ctx, u.ID)
+			if err != nil || !slices.Equal(got.Roles, []string{"a", "b"}) {
+				t.Fatalf("roles %v, %v", got.Roles, err)
+			}
+
+			// A profile update keeps the roles.
+			got.Roles, got.Name = nil, "New name"
+			if err := s.UpdateUser(ctx, got); err != nil {
+				t.Fatal(err)
+			}
+
+			if got, _ = s.User(ctx, u.ID); !slices.Equal(got.Roles, []string{"a", "b"}) {
+				t.Fatalf("roles after an update %v", got.Roles)
+			}
+
+			if err := s.SetRoles(ctx, u.ID, nil); err != nil {
+				t.Fatal(err)
+			}
+
+			if got, _ = s.User(ctx, u.ID); len(got.Roles) != 0 {
+				t.Fatalf("roles after a clear %v", got.Roles)
+			}
+
+			if err := s.SetRoles(ctx, NewID(), []string{"a"}); !errors.Is(err, ErrNotFound) {
+				t.Fatalf("unknown user: %v", err)
 			}
 		})
 	}

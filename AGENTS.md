@@ -4,7 +4,8 @@ Conventions for this repository. The design is in
 `docs/adr/0001-go-login-with-own-sessions.md`. The page view counter is in
 `docs/adr/0002-count-page-views-without-cookies.md`. The admin inbox is in
 `docs/adr/0003-admin-inbox.md`. The export and the delete of the site data
-are in `docs/adr/0004-site-data-in-export-and-delete.md`.
+are in `docs/adr/0004-site-data-in-export-and-delete.md`. The site roles are
+in `docs/adr/0005-site-roles-in-the-token.md`.
 
 ## Validation
 

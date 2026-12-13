@@ -187,7 +187,24 @@ func (m *Memory) UpdateUser(_ context.Context, u User) error {
 		}
 	}
 
+	u.Roles = m.users[u.ID].Roles
 	m.users[u.ID] = u
+
+	return nil
+}
+
+// SetRoles implements Store.
+func (m *Memory) SetRoles(_ context.Context, userID string, roles []string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	u, ok := m.users[userID]
+	if !ok {
+		return ErrNotFound
+	}
+
+	u.Roles = sortedRoles(roles)
+	m.users[userID] = u
 
 	return nil
 }

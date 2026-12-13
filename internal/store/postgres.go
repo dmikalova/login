@@ -205,13 +205,20 @@ func (p *Postgres) TouchIdentity(ctx context.Context, id Identity) error {
 }
 
 const userCols = `id::text, display_name, COALESCE(username, ''), COALESCE(avatar_card, ''), avatar_crop,
-	created_at, updated_at`
+	roles, created_at, updated_at`
 
 func scanUser(row pgx.Row) (User, error) {
 	var u User
 
 	err := row.Scan(
-		&u.ID, &u.Name, &u.Username, &u.AvatarCard, &u.AvatarCrop, &u.CreatedAt, &u.UpdatedAt,
+		&u.ID,
+		&u.Name,
+		&u.Username,
+		&u.AvatarCard,
+		&u.AvatarCrop,
+		&u.Roles,
+		&u.CreatedAt,
+		&u.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return User{}, ErrNotFound
@@ -249,6 +256,29 @@ func (p *Postgres) User(ctx context.Context, id string) (User, error) {
 	}
 
 	return scanUser(p.pool.QueryRow(ctx, `SELECT `+userCols+` FROM login.users WHERE id = $1`, id))
+}
+
+// SetRoles implements Store.
+func (p *Postgres) SetRoles(ctx context.Context, userID string, roles []string) error {
+	if !validID(userID) {
+		return ErrNotFound
+	}
+
+	tag, err := p.pool.Exec(
+		ctx,
+		`UPDATE login.users SET roles = $2, updated_at = now() WHERE id = $1`,
+		userID,
+		sortedRoles(roles),
+	)
+	if err != nil {
+		return err
+	}
+
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+
+	return nil
 }
 
 // UpdateUser implements Store.

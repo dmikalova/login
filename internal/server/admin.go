@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -34,6 +36,7 @@ func (s *Server) adminRoutes() http.Handler {
 	pages.HandleFunc("GET /users", s.adminUsers)
 	pages.HandleFunc("POST /users/{id}/export", s.adminExport)
 	pages.HandleFunc("POST /users/{id}/delete", s.adminDelete)
+	pages.HandleFunc("POST /users/{id}/roles", s.adminRoles)
 	pages.HandleFunc("GET /audit", s.adminAudit)
 	pages.HandleFunc("GET /previews", s.adminStatic("previews"))
 	pages.HandleFunc("GET /themes", s.adminStatic("themes"))
@@ -250,6 +253,10 @@ func (s *Server) adminUser(r *http.Request, u store.User) (web.AdminUser, error)
 	}
 
 	row := web.AdminUser{ID: u.ID, Name: u.Name, CreatedAt: u.CreatedAt, Sessions: active}
+	for _, role := range client.Roles {
+		row.Roles = append(row.Roles, web.RoleRow{Name: role, Has: slices.Contains(u.Roles, role)})
+	}
+
 	for _, id := range ids {
 		row.Identities = append(row.Identities, web.IdentityRow{
 			ID: id.ID, Provider: id.Provider, Label: s.providerLabel(id.Provider),
@@ -294,6 +301,48 @@ func (s *Server) adminExport(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.sendExport(w, r, id)
+}
+
+// adminRoles replaces the site roles of a user with the checked roles of the
+// form. It ignores a role that client.Roles does not list.
+func (s *Server) adminRoles(w http.ResponseWriter, r *http.Request) {
+	admin := client.UserFrom(r.Context())
+	id := r.PathValue("id")
+
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "bad form", http.StatusBadRequest)
+
+		return
+	}
+
+	roles := []string{}
+
+	for _, role := range r.PostForm["role"] {
+		if client.KnownRole(role) {
+			roles = append(roles, role)
+		}
+	}
+
+	switch err := s.svc.Store.SetRoles(r.Context(), id, roles); {
+	case errors.Is(err, store.ErrNotFound):
+		http.NotFound(w, r)
+
+		return
+	case err != nil:
+		s.fail(w, r, "set the roles", err)
+
+		return
+	}
+
+	s.auditAdmin(
+		r,
+		admin.ID,
+		"admin.user_roles",
+		id,
+		map[string]string{"roles": strings.Join(roles, ",")},
+	)
+
+	http.Redirect(w, r, s.adminBase(r)+"/users?q="+url.QueryEscape(id), http.StatusSeeOther)
 }
 
 func (s *Server) adminDelete(w http.ResponseWriter, r *http.Request) {

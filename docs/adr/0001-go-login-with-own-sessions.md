@@ -82,7 +82,8 @@ that every site checks offline.**
   token keeps the cookie, because the script refreshes it.
 - The access token is a JWS with EdDSA (Ed25519) and a key ID. It carries the
   user ID, the session ID, the auth time, the display name, the user name
-  (`usr`, when the user set one), the avatar and the admin flag.
+  (`usr`, when the user set one), the avatar, the admin flag and the site
+  roles (`rol`, ADR 0005).
 - The sites check it offline against `/.well-known/jwks.json`. The client
   package caches the keys for an hour, and fetches again for an unknown key
   ID, at most once a minute.

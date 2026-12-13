@@ -367,6 +367,7 @@ func (s *Service) Access(ctx context.Context, sess store.Session) (string, error
 		Username: u.Username,
 		Avatar:   s.AvatarOf(u),
 		Admin:    s.IsAdmin(u.ID),
+		Roles:    u.Roles,
 	}
 
 	return s.Signer.Sign(c)

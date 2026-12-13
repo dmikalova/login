@@ -268,6 +268,15 @@ templ adminUsers(v AdminView) {
 					<li><span><strong>{ id.Label }</strong> { id.Detail }</span><span class="muted">Last used { id.LastUsed.Format(time.DateOnly) }</span></li>
 				}
 			</ul>
+			<form method="post" action={ templ.SafeURL(v.Base + "/users/" + u.ID + "/roles") } class="inline">
+				<fieldset>
+					<legend>Site roles</legend>
+					for _, role := range u.Roles {
+						<label><input type="checkbox" name="role" value={ role.Name } checked?={ role.Has }/> { role.Name }</label>
+					}
+				</fieldset>
+				<button type="submit">Save roles</button>
+			</form>
 			<div class="row">
 				<form method="post" action={ templ.SafeURL(v.Base + "/users/" + u.ID + "/export") }>
 					<button type="submit">Export JSON</button>

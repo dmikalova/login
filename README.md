@@ -46,7 +46,7 @@ login.keyforge.cards:
 
 admin.keyforge.cards: overview (accounts, sign-ins per provider per day, the
 site status panel), the page view counts of the sites (Traffic, ADR 0002),
-user lookup with export and delete, the audit log, the link previews and
+user lookup with export, delete and the site roles (ADR 0005), the audit log, the link previews and
 tiles of each site, and the house themes in dark and light.
 Each site keeps its own feedback on its own `/admin` pages.
 
@@ -111,6 +111,16 @@ A site needs no database and no secret. It needs the `client` package.
    `RequireAdmin` needs the admin flag and a sign-in in the last 15
    minutes. It sends a stale admin to sign in again, and sets
    `X-Robots-Tag: noindex`.
+
+   Protect the pages of a site role, such as the rulings review on learn,
+   with `RequireRole`. A user needs at least one of the roles:
+
+   ```go
+   mux.Handle("/rulings/review/", auth.RequireRole(review, client.RoleRulingsJudge, client.RoleRulingsEditor))
+   ```
+
+   Use `u.HasRole(client.RoleRulingsJudge)` inside a page. A role change
+   reaches the token at the next refresh, within 15 minutes.
 
 7. Show the deployed version in the status panel of the hub:
 

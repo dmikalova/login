@@ -77,6 +77,8 @@ type User struct {
 	Username string
 	Avatar   *Avatar
 	Admin    bool
+	// Roles are the site roles of the user. Use HasRole or RequireRole.
+	Roles []string
 	// AuthTime is the time of the last interactive sign-in.
 	AuthTime time.Time
 	// Expires is when the access token expires.
@@ -173,6 +175,7 @@ func userOf(c *Claims) *User {
 		Name:      c.Name,
 		Username:  c.Username,
 		Avatar:    c.Avatar,
+		Roles:     c.Roles,
 		Admin:     c.Admin,
 		AuthTime:  time.Unix(c.AuthTime, 0),
 		Expires:   time.Unix(c.Expires, 0),

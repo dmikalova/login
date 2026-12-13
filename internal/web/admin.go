@@ -41,6 +41,13 @@ type AdminUser struct {
 	CreatedAt  time.Time
 	Identities []IdentityRow
 	Sessions   int
+	Roles      []RoleRow
+}
+
+// RoleRow is one site role on the admin hub, and whether the user has it.
+type RoleRow struct {
+	Name string
+	Has  bool
 }
 
 // AuditRow is one audit log entry.

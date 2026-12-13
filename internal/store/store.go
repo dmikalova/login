@@ -11,6 +11,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 )
 
@@ -40,8 +41,11 @@ type User struct {
 	// the crop rule. The crop box is computed, not stored.
 	AvatarCard string
 	AvatarCrop int
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	// Roles are the site roles of the user, sorted. Only SetRoles changes
+	// them: UpdateUser keeps them.
+	Roles     []string
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 // The identity providers.
@@ -166,6 +170,9 @@ type Store interface {
 	TouchIdentity(ctx context.Context, id Identity) error
 	User(ctx context.Context, id string) (User, error)
 	UpdateUser(ctx context.Context, u User) error
+	// SetRoles replaces the site roles of a user. It fails with ErrNotFound
+	// for an unknown user.
+	SetRoles(ctx context.Context, userID string, roles []string) error
 	Identities(ctx context.Context, userID string) ([]Identity, error)
 	// DeleteIdentity removes an identity of a user. It fails with
 	// ErrLastIdentity for the last one.
@@ -323,4 +330,13 @@ type PageView struct {
 	// NotFound is true when the last view of the row was a 404: the site
 	// showed its main view at a path that is not a page.
 	NotFound bool
+}
+
+// sortedRoles returns the roles sorted and without repeats. It never returns
+// nil, so the Postgres column gets an empty array.
+func sortedRoles(roles []string) []string {
+	out := slices.Clone(roles)
+	slices.Sort(out)
+
+	return append([]string{}, slices.Compact(out)...)
 }

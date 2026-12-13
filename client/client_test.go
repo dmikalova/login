@@ -581,3 +581,63 @@ func TestAuthenticateBearer(t *testing.T) {
 		t.Fatalf("bad bearer: %+v %v", u, s)
 	}
 }
+
+func TestRequireRole(t *testing.T) {
+	now := t0.Add(time.Minute)
+	c, priv := testClient(t, &now)
+
+	judge := claims()
+	judge.Roles = []string{RoleRulingsJudge}
+	judge.Expires = t0.Add(time.Hour).Unix()
+
+	judgeTok := sign(t, priv, "k1", judge)
+	userTok := sign(t, priv, "k1", claims())
+
+	h := c.Middleware(c.RequireRole(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusTeapot)
+	}), RoleRulingsJudge, RoleRulingsEditor))
+
+	serve := func(tok string) *httptest.ResponseRecorder {
+		r := request(http.MethodGet, "https://learn.keyforge.cards/rulings/review", tok)
+		r.Header.Set("Sec-Fetch-Mode", "navigate")
+
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+
+		return w
+	}
+
+	if w := serve(judgeTok); w.Code != http.StatusTeapot || w.Header().Get("X-Robots-Tag") == "" {
+		t.Fatalf("judge: %d", w.Code)
+	}
+
+	if w := serve(userTok); w.Code != http.StatusForbidden {
+		t.Fatalf("no role: %d", w.Code)
+	}
+
+	if w := serve(""); w.Code != http.StatusSeeOther {
+		t.Fatalf("anonymous: %d", w.Code)
+	}
+}
+
+func TestHasRole(t *testing.T) {
+	var none *User
+	if none.HasRole(RoleRulingsJudge) {
+		t.Error("a nil user has a role")
+	}
+
+	u := &User{Roles: []string{RoleRulingsEditor}}
+	if !u.HasRole(RoleRulingsJudge, RoleRulingsEditor) || u.HasRole(RoleRulingsJudge) {
+		t.Errorf("HasRole is wrong for %v", u.Roles)
+	}
+
+	for _, r := range Roles {
+		if !KnownRole(r) {
+			t.Errorf("%s is not known", r)
+		}
+	}
+
+	if KnownRole("admin") {
+		t.Error("admin is a known role")
+	}
+}
