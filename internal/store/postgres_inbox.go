@@ -10,7 +10,13 @@ import (
 )
 
 const inboxColumns = `id, kind, site, title, body, fields, COALESCE(account_id::text, ''),
-	follow_up, created_at, resolved_at, COALESCE(resolved_by::text, '')`
+	follow_up, created_at, resolved_at, COALESCE(resolved_by::text, ''), snoozed_until`
+
+// The conditions of an open item and of a snoozed item.
+const (
+	whereOpen    = `resolved_at IS NULL AND (snoozed_until IS NULL OR snoozed_until <= now())`
+	whereSnoozed = `resolved_at IS NULL AND snoozed_until > now()`
+)
 
 // AddInboxItem implements Store.
 func (p *Postgres) AddInboxItem(ctx context.Context, it InboxItem) (int64, error) {
@@ -74,7 +80,9 @@ func (p *Postgres) InboxItems(ctx context.Context, f InboxFilter, limit int) ([]
 
 	switch f {
 	case InboxOpen:
-		where = "WHERE resolved_at IS NULL"
+		where = "WHERE " + whereOpen
+	case InboxSnoozed:
+		where = "WHERE " + whereSnoozed
 	case InboxDone:
 		where = "WHERE resolved_at IS NOT NULL"
 	case InboxAll:
@@ -111,7 +119,7 @@ func (p *Postgres) OpenInboxCount(ctx context.Context) (int, error) {
 	var n int
 
 	err := p.pool.QueryRow(ctx,
-		`SELECT count(*) FROM login.inbox_items WHERE resolved_at IS NULL`).Scan(&n)
+		`SELECT count(*) FROM login.inbox_items WHERE `+whereOpen).Scan(&n)
 
 	return n, err
 }
@@ -145,15 +153,36 @@ func (p *Postgres) ResolveInboxItem(ctx context.Context, id int64, by string, at
 	return nil
 }
 
+// SnoozeInboxItem implements Store.
+func (p *Postgres) SnoozeInboxItem(ctx context.Context, id int64, until time.Time) error {
+	var when *time.Time
+	if !until.IsZero() {
+		when = &until
+	}
+
+	tag, err := p.pool.Exec(ctx,
+		`UPDATE login.inbox_items SET snoozed_until = $2 WHERE id = $1`, id, when)
+	if err != nil {
+		return err
+	}
+
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+
+	return nil
+}
+
 func scanInbox(r pgx.CollectableRow) (InboxItem, error) {
 	var (
 		it       InboxItem
 		raw      []byte
 		resolved *time.Time
+		snoozed  *time.Time
 	)
 
 	if err := r.Scan(&it.ID, &it.Kind, &it.Site, &it.Title, &it.Body, &raw, &it.AccountID,
-		&it.FollowUp, &it.CreatedAt, &resolved, &it.ResolvedBy); err != nil {
+		&it.FollowUp, &it.CreatedAt, &resolved, &it.ResolvedBy, &snoozed); err != nil {
 		return InboxItem{}, err
 	}
 
@@ -163,6 +192,10 @@ func scanInbox(r pgx.CollectableRow) (InboxItem, error) {
 
 	if resolved != nil {
 		it.ResolvedAt = *resolved
+	}
+
+	if snoozed != nil {
+		it.SnoozedUntil = *snoozed
 	}
 
 	return it, nil

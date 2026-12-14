@@ -51,13 +51,12 @@ func (m *Memory) InboxItems(_ context.Context, f InboxFilter, limit int) ([]Inbo
 	defer m.mu.Unlock()
 
 	out := []InboxItem{}
+	now := time.Now()
 
 	for _, it := range m.inbox {
-		if (f == InboxOpen && it.Resolved()) || (f == InboxDone && !it.Resolved()) {
-			continue
+		if inboxFilterKeeps(f, it, now) {
+			out = append(out, it)
 		}
-
-		out = append(out, it)
 	}
 
 	sortInbox(out)
@@ -91,9 +90,10 @@ func (m *Memory) OpenInboxCount(_ context.Context) (int, error) {
 	defer m.mu.Unlock()
 
 	n := 0
+	now := time.Now()
 
 	for _, it := range m.inbox {
-		if !it.Resolved() {
+		if inboxFilterKeeps(InboxOpen, it, now) {
 			n++
 		}
 	}
@@ -118,6 +118,36 @@ func (m *Memory) ResolveInboxItem(_ context.Context, id int64, by string, at tim
 	m.inbox[i].ResolvedAt, m.inbox[i].ResolvedBy = at, by
 
 	return nil
+}
+
+// SnoozeInboxItem implements Store.
+func (m *Memory) SnoozeInboxItem(_ context.Context, id int64, until time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	i := m.inboxIndex(id)
+	if i < 0 {
+		return ErrNotFound
+	}
+
+	m.inbox[i].SnoozedUntil = until
+
+	return nil
+}
+
+// inboxFilterKeeps reports whether a filter keeps an item at now.
+func inboxFilterKeeps(f InboxFilter, it InboxItem, now time.Time) bool {
+	switch f {
+	case InboxOpen:
+		return !it.Resolved() && !it.Snoozed(now)
+	case InboxSnoozed:
+		return it.Snoozed(now)
+	case InboxDone:
+		return it.Resolved()
+	case InboxAll:
+	}
+
+	return true
 }
 
 func (m *Memory) inboxIndex(id int64) int {

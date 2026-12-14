@@ -119,3 +119,63 @@ func TestInbox(t *testing.T) {
 		})
 	}
 }
+
+// TestInboxSnooze checks that a snoozed item leaves the open list and the
+// count until its date, and that a zero time wakes it.
+func TestInboxSnooze(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+
+			id, err := s.AddInboxItem(
+				ctx,
+				InboxItem{Kind: InboxEmail, Title: "Later", CreatedAt: t0},
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			until := time.Now().Add(48 * time.Hour).UTC().Truncate(time.Second)
+			if err := s.SnoozeInboxItem(ctx, id, until); err != nil {
+				t.Fatal(err)
+			}
+
+			if err := s.SnoozeInboxItem(ctx, id+100, until); !errors.Is(err, ErrNotFound) {
+				t.Fatalf("snooze an unknown item: %v", err)
+			}
+
+			got, _ := s.InboxItem(ctx, id)
+			if !got.SnoozedUntil.Equal(until) || !got.Snoozed(time.Now()) {
+				t.Fatalf("snoozed item %+v", got)
+			}
+
+			if open, _ := s.InboxItems(ctx, InboxOpen, 10); len(open) != 0 {
+				t.Fatalf("the open list has a snoozed item: %+v", open)
+			}
+
+			if n, _ := s.OpenInboxCount(ctx); n != 0 {
+				t.Fatalf("open count %d with a snoozed item", n)
+			}
+
+			if sn, _ := s.InboxItems(ctx, InboxSnoozed, 10); len(sn) != 1 || sn[0].ID != id {
+				t.Fatalf("snoozed list %+v", sn)
+			}
+
+			if got.Snoozed(until.Add(time.Second)) {
+				t.Fatal("the item is still snoozed after its date")
+			}
+
+			if err := s.SnoozeInboxItem(ctx, id, time.Time{}); err != nil {
+				t.Fatal(err)
+			}
+
+			if open, _ := s.InboxItems(ctx, InboxOpen, 10); len(open) != 1 {
+				t.Fatalf("the woken item is not open: %+v", open)
+			}
+
+			if sn, _ := s.InboxItems(ctx, InboxSnoozed, 10); len(sn) != 0 {
+				t.Fatalf("the snoozed list has a woken item: %+v", sn)
+			}
+		})
+	}
+}

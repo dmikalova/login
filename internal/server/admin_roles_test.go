@@ -44,6 +44,17 @@ func TestAdminRoles(t *testing.T) {
 		t.Fatalf("token roles = %v, %v", c, err)
 	}
 
+	// /api/me gives the roles, so the sites can show the links of a role.
+	w = bob.do(http.MethodGet, base+"/api/me", nil, siteFetch)
+	if !bytes.Contains(w.Body.Bytes(), []byte(`"roles":["`+client.RoleRulingsJudge+`"]`)) {
+		t.Fatalf("api me has no roles: %s", w.Body)
+	}
+
+	w = admin.do(http.MethodGet, base+"/api/me", nil, siteFetch)
+	if !bytes.Contains(w.Body.Bytes(), []byte(`"roles":[]`)) {
+		t.Fatalf("api me without roles: %s", w.Body)
+	}
+
 	audit, _ := h.store.AuditFor(context.Background(), id)
 	if !slices.ContainsFunc(
 		audit,

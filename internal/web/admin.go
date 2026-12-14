@@ -226,10 +226,16 @@ type InboxRow struct {
 	CreatedAt  time.Time
 	ResolvedAt time.Time
 	ResolvedBy string
+	// SnoozedUntil is the end of the snooze of a snoozed open item, or the
+	// zero time.
+	SnoozedUntil time.Time
 }
 
 // Resolved reports whether an admin resolved the item.
 func (r InboxRow) Resolved() bool { return !r.ResolvedAt.IsZero() }
+
+// Snoozed reports whether the item is open and snoozed.
+func (r InboxRow) Snoozed() bool { return !r.Resolved() && !r.SnoozedUntil.IsZero() }
 
 // kindLabels are the names of the item kinds.
 var kindLabels = map[string]string{
@@ -265,6 +271,7 @@ func (r InboxRow) FollowUpLabel() string {
 // inboxFilters are the filters of the inbox list, in the menu order.
 var inboxFilters = []struct{ Show, Label string }{
 	{"open", "Open"},
+	{"snoozed", "Snoozed"},
 	{"resolved", "Resolved"},
 	{"all", "All"},
 }
@@ -278,15 +285,26 @@ func WithZone(ctx context.Context, loc *time.Location) context.Context {
 	return context.WithValue(ctx, zoneKey{}, loc)
 }
 
+// Zone returns the time zone of the reader of the admin pages, or UTC.
+func Zone(ctx context.Context) *time.Location {
+	loc, ok := ctx.Value(zoneKey{}).(*time.Location)
+	if !ok || loc == nil {
+		return time.UTC
+	}
+
+	return loc
+}
+
 // when formats a time for the admin pages in the zone of the reader, with
 // the zone abbreviation. Without a zone it is UTC.
 func when(ctx context.Context, t time.Time) string {
-	loc, ok := ctx.Value(zoneKey{}).(*time.Location)
-	if !ok || loc == nil {
-		loc = time.UTC
-	}
+	return t.In(Zone(ctx)).Format("2006-01-02 15:04 MST")
+}
 
-	return t.In(loc).Format("2006-01-02 15:04 MST")
+// day formats the date of a time in the zone of the reader, as a date
+// input wants it.
+func day(ctx context.Context, t time.Time) string {
+	return t.In(Zone(ctx)).Format(time.DateOnly)
 }
 
 // IsLink reports whether the value of the field is an https URL, such as

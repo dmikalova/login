@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -251,5 +252,70 @@ func TestAdminLocalTime(t *testing.T) {
 	b.cookies["tz"] = "America/Los_Angeles"
 	if got := page(); !strings.Contains(got, "2026-12-13 12:30 PST") {
 		t.Error("no local time with the tz cookie")
+	}
+}
+
+// TestAdminInboxSnooze checks snooze and wake, a bad day, and their audit
+// entries.
+func TestAdminInboxSnooze(t *testing.T) {
+	h := newHarness(t)
+
+	// The memory store tells snoozed items by the wall clock.
+	*h.now = time.Now()
+	b, _ := adminBrowser(t, h)
+	ctx := context.Background()
+
+	id, err := h.store.AddInboxItem(
+		ctx,
+		store.InboxItem{Kind: store.InboxEmail, Title: "Later", CreatedAt: t0},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	path := "/inbox/" + strconv.FormatInt(id, 10)
+	day := h.now.AddDate(0, 0, 7).Format(time.DateOnly)
+
+	for _, bad := range []string{"", "x", h.now.AddDate(0, 0, -1).Format(time.DateOnly),
+		h.now.AddDate(2, 0, 0).Format(time.DateOnly)} {
+		w := adminRequest(b, path+"/snooze", http.MethodPost, url.Values{"until": {bad}})
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("snooze until %q: %d", bad, w.Code)
+		}
+	}
+
+	w := adminRequest(b, path+"/snooze", http.MethodPost, url.Values{"until": {day}})
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/inbox" {
+		t.Fatalf("snooze: %d %s", w.Code, w.Header().Get("Location"))
+	}
+
+	if it, _ := h.store.InboxItem(ctx, id); !it.Snoozed(time.Now()) {
+		t.Fatalf("the item is not snoozed: %+v", it)
+	}
+
+	if w := adminRequest(b, "/inbox", http.MethodGet, nil); bytes.Contains(w.Body.Bytes(),
+		[]byte(`href="`+path+`"`)) {
+		t.Fatal("the open list shows a snoozed item")
+	}
+
+	w = adminRequest(b, "/inbox?show=snoozed", http.MethodGet, nil)
+	if !bytes.Contains(w.Body.Bytes(), []byte(`href="`+path+`"`)) ||
+		!bytes.Contains(w.Body.Bytes(), []byte("snoozed until "+day)) {
+		t.Fatalf("snoozed list: %s", w.Body)
+	}
+
+	w = adminRequest(b, path+"/snooze", http.MethodPost, url.Values{"wake": {"1"}})
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("wake: %d", w.Code)
+	}
+
+	if it, _ := h.store.InboxItem(ctx, id); it.Snoozed(time.Now()) {
+		t.Fatal("the item is still snoozed")
+	}
+
+	audit, _ := h.store.RecentAudit(ctx, 2)
+	if len(audit) != 2 || audit[0].Action != "admin.inbox_wake" ||
+		audit[1].Action != "admin.inbox_snooze" {
+		t.Fatalf("audit %+v", audit)
 	}
 }

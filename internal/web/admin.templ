@@ -422,6 +422,7 @@ templ adminInbox(v AdminView) {
 			The feedback of the sites, the email to support@keyforge.cards and the bounces
 			and complaints of the login email. Discord gets a link to each new item.
 			Resolve an item when it is done. A resolved item goes after one year.
+			Snooze an item to hide it from the open list and the count until a day.
 		</p>
 		<nav class="filters" aria-label="Filter">
 			for _, f := range inboxFilters {
@@ -457,6 +458,8 @@ templ adminInbox(v AdminView) {
 							<td>
 								if it.Resolved() {
 									<span class="muted">resolved</span>
+								} else if it.Snoozed() {
+									<span class="muted">snoozed until { day(ctx, it.SnoozedUntil) }</span>
 								} else {
 									<span class="bad">open</span>
 								}
@@ -485,6 +488,9 @@ templ adminInboxItem(v AdminView, it InboxRow) {
 		if it.Resolved() {
 			<p class="ok">Resolved { when(ctx, it.ResolvedAt) } by <code>{ it.ResolvedBy }</code>.</p>
 		}
+		if it.Snoozed() {
+			<p class="muted">Snoozed until { day(ctx, it.SnoozedUntil) }. It is not in the open list or the count until then.</p>
+		}
 		<div class="row">
 			if it.Resolved() {
 				<form method="post" action={ templ.SafeURL(v.Base + "/inbox/" + it.ID + "/reopen") }>
@@ -494,6 +500,19 @@ templ adminInboxItem(v AdminView, it InboxRow) {
 				<form method="post" action={ templ.SafeURL(v.Base + "/inbox/" + it.ID + "/resolve") }>
 					<button type="submit" class="primary">Resolve</button>
 				</form>
+				<form method="post" class="snooze" action={ templ.SafeURL(v.Base + "/inbox/" + it.ID + "/snooze") }>
+					<label>
+						Snooze until
+						<input type="date" name="until" required min={ day(ctx, time.Now().AddDate(0, 0, 1)) } value={ day(ctx, time.Now().AddDate(0, 0, 7)) }/>
+					</label>
+					<button type="submit">Snooze</button>
+				</form>
+				if it.Snoozed() {
+					<form method="post" action={ templ.SafeURL(v.Base + "/inbox/" + it.ID + "/snooze") }>
+						<input type="hidden" name="wake" value="1"/>
+						<button type="submit">Wake now</button>
+					</form>
+				}
 			}
 		</div>
 	</section>

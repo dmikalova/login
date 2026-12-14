@@ -171,6 +171,9 @@ func (s *Server) apiMe(w http.ResponseWriter, r *http.Request, c *client.Claims,
 			"username": p.User.Username,
 			"avatar":   avatarJSON(s.svc.AvatarOf(p.User), ""),
 			"admin":    s.svc.IsAdmin(p.User.ID),
+			// The sites show the links of a role with it (mklv-ui
+			// data-mk-role). Each site checks the role in the token again.
+			"roles": append([]string{}, p.User.Roles...),
 		},
 		"identities": ids,
 		"linkable":   linkable,

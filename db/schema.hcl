@@ -564,6 +564,12 @@ table "inbox_items" {
     type = uuid
     null = true
   }
+  # An open item with a later time is snoozed: it leaves the open list and
+  # the open count until that time.
+  column "snoozed_until" {
+    type = timestamptz
+    null = true
+  }
 
   primary_key {
     columns = [column.id]

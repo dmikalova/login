@@ -17,6 +17,7 @@ const inboxPage = 200
 // inboxShows maps the show parameter of the inbox list to its filter.
 var inboxShows = map[string]store.InboxFilter{
 	"open":     store.InboxOpen,
+	"snoozed":  store.InboxSnoozed,
 	"resolved": store.InboxDone,
 	"all":      store.InboxAll,
 }
@@ -41,7 +42,7 @@ func (s *Server) adminInbox(w http.ResponseWriter, r *http.Request) {
 	}
 
 	for _, it := range items {
-		v.Inbox = append(v.Inbox, inboxRow(it))
+		v.Inbox = append(v.Inbox, inboxRow(it, s.now()))
 	}
 
 	s.render(w, r, http.StatusOK, web.AdminPage(v))
@@ -58,7 +59,7 @@ func (s *Server) adminInboxItem(w http.ResponseWriter, r *http.Request) {
 	s.auditInbox(r, "admin.inbox_read", it)
 
 	v := s.adminView(r, "inbox")
-	row := inboxRow(it)
+	row := inboxRow(it, s.now())
 	v.Item = &row
 	s.render(w, r, http.StatusOK, web.AdminPage(v))
 }
@@ -97,6 +98,54 @@ func (s *Server) setResolved(w http.ResponseWriter, r *http.Request, resolved bo
 	http.Redirect(w, r, s.adminBase(r)+next, http.StatusSeeOther)
 }
 
+// maxSnooze is the latest end of a snooze, from now.
+const maxSnooze = 366 * 24 * time.Hour
+
+// adminInboxSnooze hides an open item until the start of the day in the
+// form, in the time zone of the admin. "wake" ends the snooze at once.
+// Then it goes back to the list.
+func (s *Server) adminInboxSnooze(w http.ResponseWriter, r *http.Request) {
+	it, ok := s.inboxItem(w, r)
+	if !ok {
+		return
+	}
+
+	var until time.Time
+
+	if r.PostFormValue("wake") == "" {
+		day, err := time.ParseInLocation(
+			time.DateOnly,
+			r.PostFormValue("until"),
+			web.Zone(r.Context()),
+		)
+		if err != nil || !day.After(s.now()) || day.After(s.now().Add(maxSnooze)) || it.Resolved() {
+			v := s.adminView(r, "inbox")
+			v.Error = "Pick a day after today and within a year, for an open item."
+			row := inboxRow(it, s.now())
+			v.Item = &row
+			s.render(w, r, http.StatusBadRequest, web.AdminPage(v))
+
+			return
+		}
+
+		until = day
+	}
+
+	if err := s.svc.Store.SnoozeInboxItem(r.Context(), it.ID, until); err != nil {
+		s.fail(w, r, "snooze an inbox item", err)
+
+		return
+	}
+
+	action := "admin.inbox_snooze"
+	if until.IsZero() {
+		action = "admin.inbox_wake"
+	}
+
+	s.auditInbox(r, action, it)
+	http.Redirect(w, r, s.adminBase(r)+"/inbox", http.StatusSeeOther)
+}
+
 // inboxItem reads the item of the {id} path value. It answers 404 for an
 // unknown item.
 func (s *Server) inboxItem(w http.ResponseWriter, r *http.Request) (store.InboxItem, bool) {
@@ -131,11 +180,15 @@ func (s *Server) auditInbox(r *http.Request, action string, it store.InboxItem) 
 		map[string]string{"item": it.Ref(), "kind": it.Kind})
 }
 
-func inboxRow(it store.InboxItem) web.InboxRow {
+func inboxRow(it store.InboxItem, now time.Time) web.InboxRow {
 	row := web.InboxRow{
 		ID: it.Ref(), Kind: it.Kind, Site: it.Site, Title: it.Title, Body: it.Body,
 		AccountID: it.AccountID, FollowUp: it.FollowUp, CreatedAt: it.CreatedAt,
 		ResolvedAt: it.ResolvedAt, ResolvedBy: it.ResolvedBy,
+	}
+
+	if it.Snoozed(now) {
+		row.SnoozedUntil = it.SnoozedUntil
 	}
 
 	for _, f := range it.Fields {

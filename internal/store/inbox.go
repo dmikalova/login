@@ -51,6 +51,14 @@ type InboxItem struct {
 	ResolvedAt time.Time
 	// ResolvedBy is the user ID of the admin who resolved the item.
 	ResolvedBy string
+	// SnoozedUntil hides an open item from the open list and the open
+	// count until that time. The zero time is no snooze.
+	SnoozedUntil time.Time
+}
+
+// Snoozed reports whether an open item is snoozed at now.
+func (i InboxItem) Snoozed(now time.Time) bool {
+	return !i.Resolved() && i.SnoozedUntil.After(now)
 }
 
 // Resolved reports whether an admin resolved the item.
@@ -64,10 +72,12 @@ type InboxFilter int
 
 // The filters.
 const (
-	// InboxOpen is the items that are not resolved.
+	// InboxOpen is the items that are not resolved and not snoozed.
 	InboxOpen InboxFilter = iota
 	// InboxDone is the resolved items.
 	InboxDone
 	// InboxAll is every item: the open items first.
 	InboxAll
+	// InboxSnoozed is the open items that are snoozed.
+	InboxSnoozed
 )

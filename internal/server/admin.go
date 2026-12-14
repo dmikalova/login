@@ -33,6 +33,7 @@ func (s *Server) adminRoutes() http.Handler {
 	pages.HandleFunc("GET /inbox/{id}", s.adminInboxItem)
 	pages.HandleFunc("POST /inbox/{id}/resolve", s.adminInboxResolve)
 	pages.HandleFunc("POST /inbox/{id}/reopen", s.adminInboxReopen)
+	pages.HandleFunc("POST /inbox/{id}/snooze", s.adminInboxSnooze)
 	pages.HandleFunc("GET /traffic", s.adminTraffic)
 	pages.HandleFunc("GET /users", s.adminUsers)
 	pages.HandleFunc("POST /users/{id}/export", s.adminExport)

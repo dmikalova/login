@@ -264,6 +264,9 @@ type Store interface {
 	// ResolveInboxItem marks an item resolved by the admin at the time. A
 	// zero time opens the item again. An unknown item gives ErrNotFound.
 	ResolveInboxItem(ctx context.Context, id int64, by string, at time.Time) error
+	// SnoozeInboxItem hides an open item until the time. The zero time
+	// ends the snooze.
+	SnoozeInboxItem(ctx context.Context, id int64, until time.Time) error
 
 	// AddSiteDeletes stores a pending delete of the data of a user on each
 	// site. A pending delete that exists stays as it is.
