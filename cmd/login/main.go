@@ -101,10 +101,11 @@ func run() error {
 			Dev:     cfg.Dev,
 			Default: "https://keyforge.cards/",
 		},
-		Sites:   server.DefaultSites,
-		Version: cfg.Version,
-		Dev:     cfg.Dev,
-		Log:     log,
+		Sites:         server.DefaultSites,
+		ServiceSecret: cfg.ServiceSecret,
+		Version:       cfg.Version,
+		Dev:           cfg.Dev,
+		Log:           log,
 	}
 
 	if err := setupSignIn(startCtx, ctx, cfg, svc, &opts, log); err != nil {

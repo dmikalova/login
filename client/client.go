@@ -20,8 +20,8 @@ type Config struct {
 	// Keys gives the public keys. Default: a JWKS cache of
 	// LoginURL + JWKSPath.
 	Keys KeySource
-	// HTTPClient fetches the keys. Default: a client with a 10 second
-	// timeout.
+	// HTTPClient fetches the keys and calls the service API. Default: a
+	// client with a 10 second timeout.
 	HTTPClient *http.Client
 	// Now is the clock. Default: time.Now.
 	Now func() time.Time
@@ -32,6 +32,7 @@ type Client struct {
 	loginURL string
 	verifier *Verifier
 	now      func() time.Time
+	http     *http.Client
 }
 
 // New returns a Client.
@@ -56,9 +57,15 @@ func New(cfg Config) *Client {
 		cfg.Keys = j
 	}
 
+	hc := cfg.HTTPClient
+	if hc == nil {
+		hc = &http.Client{Timeout: 10 * time.Second}
+	}
+
 	return &Client{
 		loginURL: cfg.LoginURL,
 		now:      cfg.Now,
+		http:     hc,
 		verifier: &Verifier{
 			Keys:     cfg.Keys,
 			Issuer:   cfg.LoginURL,

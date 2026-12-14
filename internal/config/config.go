@@ -72,6 +72,9 @@ type Config struct {
 	SNSTopicARNs []string
 	// InboxWebhookURL is the Discord webhook of the inbox notices.
 	InboxWebhookURL string
+	// ServiceSecret is the bearer secret of the service API for the other
+	// keyforge.cards services. Empty turns the API off.
+	ServiceSecret string
 	// InboxSenders are the service account emails of the sites that may
 	// post feedback to the inbox. They are not secret: INBOX_SENDERS in the
 	// environment.
@@ -104,6 +107,7 @@ type secrets struct {
 	AdminUserIDs           string `json:"ADMIN_USER_IDS"`
 	SNSTopicARNs           string `json:"SNS_TOPIC_ARNS"`
 	InboxWebhookURL        string `json:"INBOX_WEBHOOK_URL"`
+	ServiceSecret          string `json:"SERVICE_SECRET"`
 }
 
 // Load reads the mounted secret and the environment, then validates both.
@@ -139,6 +143,7 @@ func Load(path string) (Config, error) {
 		Admins:              splitList(s.AdminUserIDs),
 		SNSTopicARNs:        splitFields(s.SNSTopicARNs),
 		InboxWebhookURL:     strings.TrimSpace(s.InboxWebhookURL),
+		ServiceSecret:       strings.TrimSpace(s.ServiceSecret),
 		InboxSenders:        splitList(os.Getenv("INBOX_SENDERS")),
 		SESRegion:           env("SES_REGION", DefaultSESRegion),
 		SESConfigSet:        env("SES_CONFIGURATION_SET", DefaultSESConfigSet),

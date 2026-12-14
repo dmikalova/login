@@ -65,6 +65,9 @@ type Options struct {
 	// SiteData exports and deletes the account data on the sites (ADR
 	// 0004). Nil turns it off.
 	SiteData *sitedata.Deletes
+	// ServiceSecret is the bearer secret of the service API. Empty turns
+	// the API off.
+	ServiceSecret string
 }
 
 // Server serves the routes.
@@ -190,6 +193,7 @@ func (s *Server) loginRoutes() http.Handler {
 	mux.HandleFunc("GET /account/export", s.accountExport)
 	mux.HandleFunc("GET "+client.JWKSPath, s.jwks)
 	s.apiRoutes(mux)
+	s.serviceRoutes(mux)
 	// Every other path gets the 404 page: the main view with a notice.
 	mux.Handle("GET /", layout.NotFoundView(http.HandlerFunc(s.notFoundPage)))
 
