@@ -2,7 +2,7 @@ package web
 
 // SignInPage is the sign-in page: the providers and the email form.
 templ SignInPage(v SignInView) {
-	@page("Sign in", v.Me) {
+	@signInPage(v.Me) {
 		<section class="panel">
 			if v.ReAuth {
 				<h1>Sign in again</h1>
@@ -68,7 +68,7 @@ templ CheckEmailPage(me *Me) {
 
 // EmailLandingPage is the page of an email link. It signs in on POST only.
 templ EmailLandingPage(v EmailLandingView) {
-	@page("Sign in", nil) {
+	@signInPage(nil) {
 		<section class="panel">
 			<h1>Continue to sign in</h1>
 			<form method="post" action="/email/verify">

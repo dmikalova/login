@@ -209,9 +209,14 @@ func (c *Client) Middleware(next http.Handler) http.Handler {
 
 // IsNavigation reports whether a request is a top-level page load: a GET or
 // HEAD that the browser marks as a navigation, or, from an old browser,
-// one that accepts HTML. A Datastar request is never a navigation.
+// one that accepts HTML. A Datastar request and a link preview bot are
+// never a navigation.
 func IsNavigation(r *http.Request) bool {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		return false
+	}
+
+	if IsPreviewBot(r.UserAgent()) {
 		return false
 	}
 
@@ -224,6 +229,28 @@ func IsNavigation(r *http.Request) bool {
 	}
 
 	return strings.Contains(r.Header.Get("Accept"), "text/html")
+}
+
+// previewBots are user agent parts of the link preview fetchers of chat
+// apps and social sites.
+var previewBots = []string{
+	"discordbot", "slackbot", "twitterbot", "facebookexternalhit", "telegrambot",
+	"whatsapp", "linkedinbot", "skypeuripreview", "mastodon", "bluesky", "embedly",
+}
+
+// IsPreviewBot reports whether a user agent is a link preview fetcher. A
+// signed-in page then answers 401 instead of the sign-in redirect, so that
+// a shared link shows no preview of the sign-in page.
+func IsPreviewBot(ua string) bool {
+	ua = strings.ToLower(ua)
+
+	for _, b := range previewBots {
+		if strings.Contains(ua, b) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // RequestURL returns the absolute URL of a request: https, or http for a

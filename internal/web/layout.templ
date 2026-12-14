@@ -16,6 +16,22 @@ templ page(title string, me *Me) {
 	}
 }
 
+// signInPage is the frame of a sign-in page. Its link preview, such as in a
+// Discord message, is only "Sign in to KF Cards".
+templ signInPage(me *Me) {
+	@layout.Shell(Site, layout.Page{
+		Title:         "Sign in",
+		NoIndex:       true,
+		NoDescription: true,
+		OG:            layout.OG{Title: "Sign in to KF Cards"},
+		Reader:        me.reader(),
+	}) {
+		<main id="main" class="center">
+			{ children... }
+		</main>
+	}
+}
+
 // aboutText is the first part of the About dialog.
 templ aboutText() {
 	<p>
