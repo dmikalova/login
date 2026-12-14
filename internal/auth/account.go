@@ -105,9 +105,9 @@ func (s *Service) ConsumeEmail(ctx context.Context, token, bind string) (EmailRe
 
 // SignInMessage is the email with the sign-in link.
 func SignInMessage(email, link, intent string) Message {
-	action := "sign in to keyforge.cards"
+	action := "sign in to KF Cards"
 	if intent == store.IntentLink {
-		action = "add this email to your keyforge.cards account"
+		action = "add this email to your KF Cards account"
 	}
 
 	text := fmt.Sprintf(`Hello,
@@ -120,7 +120,7 @@ The link works once, for 15 minutes.
 
 If you did not ask for this email, ignore it. Nobody can sign in without the link.
 
-keyforge.cards
+KF Cards (keyforge.cards)
 `, action, link)
 
 	page := fmt.Sprintf(`<!DOCTYPE html><html><body style="font-family:sans-serif;line-height:1.5">
@@ -129,10 +129,10 @@ keyforge.cards
 <p><a href="%s">%s</a></p>
 <p>The link works once, for 15 minutes.</p>
 <p>If you did not ask for this email, ignore it. Nobody can sign in without the link.</p>
-<p>keyforge.cards</p>
+<p>KF Cards (keyforge.cards)</p>
 </body></html>`, html.EscapeString(action), html.EscapeString(link), html.EscapeString(link))
 
-	return Message{To: email, Subject: "Your keyforge.cards sign-in link", Text: text, HTML: page}
+	return Message{To: email, Subject: "Your KF Cards sign-in link", Text: text, HTML: page}
 }
 
 // Profile is the account data that the account page and API show.

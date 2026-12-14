@@ -254,7 +254,7 @@ func (s *Server) accountDelete(w http.ResponseWriter, r *http.Request) {
 			Message:  "Your account and its data are deleted. You are signed out everywhere.",
 			Note:     pendingNote(pending),
 			Link:     "https://keyforge.cards",
-			LinkText: "Back to keyforge.cards",
+			LinkText: "Back to KF Cards",
 		}, nil))
 	})
 }

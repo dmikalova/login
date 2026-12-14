@@ -24,7 +24,7 @@ var static = func() fs.FS {
 }()
 
 // Title is the title of the site.
-const Title = "Login to keyforge.cards"
+const Title = "Login to KF Cards"
 
 // Site is the frame of every page: the keyforge.cards header with the menu,
 // the dialogs, the house themes and the static files. Every page uses it, so

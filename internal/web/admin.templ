@@ -115,7 +115,7 @@ templ adminTraffic(v AdminView) {
 	<section class="panel">
 		<h1>Traffic</h1>
 		<p class="muted">
-			Page views of the keyforge.cards sites in the last { strconv.Itoa(v.TrafficDays) } days (UTC).
+			Page views of the KF Cards sites in the last { strconv.Itoa(v.TrafficDays) } days (UTC).
 			A visitor is a signed-in account, or else an IP address and browser type, for one day.
 			Bots, browsers without JavaScript and admins do not count.
 		</p>
@@ -297,7 +297,7 @@ templ adminUsers(v AdminView) {
 templ adminRoles(v AdminView) {
 	<section class="panel">
 		<h1>Roles</h1>
-		<p class="muted">A site role gives a user rights on every keyforge.cards site that checks it. A change reaches the user within 15 minutes.</p>
+		<p class="muted">A site role gives a user rights on every KF Cards site that checks it. A change reaches the user within 15 minutes.</p>
 	</section>
 	for _, g := range v.Roles {
 		<section class="panel">
