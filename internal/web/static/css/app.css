@@ -95,7 +95,8 @@ button:disabled {
   clip-path: inset(50%);
 }
 
-/* The page content: in the middle of the screen, below the header. */
+/* The page content starts at the top, below the header, as on the other
+   sites. A page of one panel, such as the sign-in, sits in the middle. */
 
 main.center {
   flex: 1;
@@ -105,8 +106,12 @@ main.center {
   padding: 1.5rem 16px 3rem;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 1rem;
+}
+
+main.center:has(> .panel:only-child) {
+  justify-content: center;
 }
 
 main.center > .panel:only-child {
