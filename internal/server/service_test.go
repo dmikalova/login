@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"github.com/dmikalova/login/client"
@@ -94,6 +95,50 @@ func TestClientDiscordUser(t *testing.T) {
 	}
 
 	if _, err := c.DiscordUser(ctx, "wrong", "d-9"); err == nil {
+		t.Error("a wrong secret worked")
+	}
+}
+
+func TestClientDiscordAccounts(t *testing.T) {
+	h := newHarness(t)
+	h.srv.o.ServiceSecret = "s3cret"
+	ctx := context.Background()
+
+	for _, u := range []struct {
+		subject, provider string
+		roles             []string
+	}{
+		{"d-2", store.ProviderDiscord, []string{client.RoleRulingsJudge}},
+		{"d-1", store.ProviderDiscord, []string{client.RoleRulingsJudge, client.RoleRulingsEditor}},
+		{"d-3", store.ProviderDiscord, nil},
+		{"g-1", store.ProviderGoogle, []string{client.RoleRulingsJudge}},
+	} {
+		made, _, err := h.store.CreateUser(ctx, store.User{Name: u.subject},
+			store.Identity{Provider: u.provider, Subject: u.subject})
+		if err == nil {
+			err = h.store.SetRoles(ctx, made.ID, u.roles)
+		}
+
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	srv := httptest.NewServer(h.srv.Handler())
+	t.Cleanup(srv.Close)
+
+	c := client.New(client.Config{LoginURL: srv.URL, Keys: client.StaticKeys{}})
+
+	ids, err := c.DiscordAccounts(ctx, "s3cret", client.RoleRulingsJudge)
+	if err != nil || !slices.Equal(ids, []string{"d-1", "d-2"}) {
+		t.Fatalf("judges %q, %v", ids, err)
+	}
+
+	if ids, err := c.DiscordAccounts(ctx, "s3cret", "nobody"); err != nil || len(ids) != 0 {
+		t.Errorf("no users %q, %v", ids, err)
+	}
+
+	if _, err := c.DiscordAccounts(ctx, "wrong", client.RoleRulingsJudge); err == nil {
 		t.Error("a wrong secret worked")
 	}
 }

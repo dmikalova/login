@@ -4,6 +4,7 @@ import (
 	"crypto/subtle"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/dmikalova/login/client"
@@ -14,9 +15,42 @@ import (
 // The bearer of Options.ServiceSecret is the credential. Without a secret
 // the API is off.
 //
-//	GET /api/service/discord/{id}  the user of a Discord account: ID, name, roles
+//	GET /api/service/discord/{id}         the user of a Discord account: ID, name, roles
+//	GET /api/service/discord-role/{role}  the Discord account IDs of the users with a role
 func (s *Server) serviceRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+client.ServiceDiscordPath+"{id}", s.serviceAuth(s.serviceDiscord))
+	mux.HandleFunc("GET "+client.ServiceDiscordRolePath+"{role}",
+		s.serviceAuth(s.serviceDiscordRole))
+}
+
+// serviceDiscordRole lists the Discord accounts of the users with a role.
+func (s *Server) serviceDiscordRole(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	users, err := s.svc.Store.UsersWithRole(ctx, r.PathValue("role"))
+
+	ids := []string{}
+
+	for i := 0; err == nil && i < len(users); i++ {
+		var identities []store.Identity
+
+		identities, err = s.svc.Store.Identities(ctx, users[i].ID)
+		for _, id := range identities {
+			if id.Provider == store.ProviderDiscord {
+				ids = append(ids, id.Subject)
+			}
+		}
+	}
+
+	if err != nil {
+		s.o.Log.Error("list the Discord accounts of a role", "error", err)
+		http.Error(w, "the users could not be read", http.StatusInternalServerError)
+
+		return
+	}
+
+	slices.Sort(ids)
+	writeJSON(w, http.StatusOK, slices.Compact(ids))
 }
 
 func (s *Server) serviceAuth(next http.HandlerFunc) http.HandlerFunc {

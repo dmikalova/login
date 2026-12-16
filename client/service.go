@@ -15,6 +15,10 @@ import (
 // Discord user ID.
 const ServiceDiscordPath = "/api/service/discord/"
 
+// ServiceDiscordRolePath is the service API path of the Discord accounts of
+// the users with a role, before the role.
+const ServiceDiscordRolePath = "/api/service/discord-role/"
+
 // ServiceUser is a user as the service API gives it.
 type ServiceUser struct {
 	ID       string   `json:"id"`
@@ -63,4 +67,34 @@ func (c *Client) DiscordUser(ctx context.Context, secret, discordID string) (Ser
 	}
 
 	return u, nil
+}
+
+// DiscordAccounts returns the Discord account IDs of the users with a role.
+// secret is the service secret of the login service.
+func (c *Client) DiscordAccounts(ctx context.Context, secret, role string) ([]string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
+		c.loginURL+ServiceDiscordRolePath+url.PathEscape(role), nil)
+	if err != nil {
+		return nil, fmt.Errorf("make the request: %w", err)
+	}
+
+	req.Header.Set("Authorization", "Bearer "+secret)
+
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("ask the login service: %w", err)
+	}
+
+	defer func() { _ = resp.Body.Close() }()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("ask the login service: status %d", resp.StatusCode)
+	}
+
+	var ids []string
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&ids); err != nil {
+		return nil, fmt.Errorf("read the login answer: %w", err)
+	}
+
+	return ids, nil
 }
