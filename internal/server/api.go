@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/dmikalova/login/client"
@@ -180,7 +181,7 @@ func (s *Server) apiMe(w http.ResponseWriter, r *http.Request, c *client.Claims,
 		"email":      s.o.EmailOn && s.signInOn(),
 		"fresh":      authFresh(c, s.now),
 		"urls": map[string]string{
-			"account": s.o.BaseURL + "/account",
+			"account": s.accountHome(),
 			"signOut": s.o.BaseURL + "/logout",
 			"export":  s.o.BaseURL + "/api/export",
 			"privacy": web.PrivacyURL,
@@ -383,4 +384,15 @@ func (s *Server) apiDelete(
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// accountHome is the account page that the menu of each site links to: the
+// page of the cookie domain, which combines the settings of every site, or
+// the page of login without a cookie domain.
+func (s *Server) accountHome() string {
+	if d := strings.TrimPrefix(s.o.CookieDomain, "."); d != "" {
+		return "https://" + d + "/account"
+	}
+
+	return s.o.BaseURL + "/account"
 }

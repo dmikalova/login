@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -249,5 +250,19 @@ func TestHintClearedOnSignOut(t *testing.T) {
 		b.wantHint(name+" before", true)
 		signOut(b)
 		b.wantHint(name, false)
+	}
+}
+
+// TestMenuAccountLink checks that /api/me sends the menus of the sites to
+// the account page of keyforge.cards.
+func TestMenuAccountLink(t *testing.T) {
+	h := newHarness(t)
+	b := h.browser(t)
+	b.signIn("https://keyforge.cards/")
+
+	w := b.do(http.MethodGet, base+"/api/me", nil, siteFetch)
+	if w.Code != http.StatusOK ||
+		!bytes.Contains(w.Body.Bytes(), []byte(`"account":"https://keyforge.cards/account"`)) {
+		t.Fatalf("api me: %d %s", w.Code, w.Body)
 	}
 }
