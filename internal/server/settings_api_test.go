@@ -36,13 +36,14 @@ func TestSettingsAPI(t *testing.T) {
 	for _, body := range []string{
 		`{"key":"gallery.intro","value":"always"}`,
 		`{"key":"theme","value":"dis"}`,
+		`{"key":"mode","value":"dark"}`,
 	} {
 		if w := b.putJSON(base+"/api/me/settings", body); w.Code != http.StatusOK {
 			t.Fatalf("%s: %d %s", body, w.Code, w.Body.String())
 		}
 	}
 
-	want := map[string]string{"gallery.intro": "always", "theme": "dis"}
+	want := map[string]string{"gallery.intro": "always", "theme": "dis", "mode": "dark"}
 	if got := settings(); !maps.Equal(got, want) {
 		t.Errorf("settings = %v, want %v", got, want)
 	}
@@ -54,7 +55,10 @@ func TestSettingsAPI(t *testing.T) {
 		t.Fatalf("remove: %d %s", w.Code, w.Body.String())
 	}
 
-	if got := settings(); !maps.Equal(got, map[string]string{"gallery.intro": "always"}) {
+	if got := settings(); !maps.Equal(
+		got,
+		map[string]string{"gallery.intro": "always", "mode": "dark"},
+	) {
 		t.Errorf("after remove = %v", got)
 	}
 

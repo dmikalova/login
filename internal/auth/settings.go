@@ -20,6 +20,8 @@ var themeName = regexp.MustCompile(`^[a-z0-9-]{1,32}$`)
 var Settings = map[string]func(string) bool{
 	// The theme of every site: the name of an mklv-ui theme.
 	"theme": themeName.MatchString,
+	// The light or dark mode of every site: an mklv-ui mode, or "system".
+	"mode": regexp.MustCompile(`^[a-z]{1,16}$`).MatchString,
 	// The first-visit dialog of the gallery search help: "seen" after the
 	// first visit, or "always" to open it on every visit.
 	"gallery.intro": func(v string) bool { return v == "seen" || v == "always" },
