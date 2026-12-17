@@ -299,12 +299,15 @@ func TestSignInFlow(t *testing.T) {
 		t.Fatalf("site sees %+v %v", u, state)
 	}
 
-	// The account page works.
-	if w := b.get(
-		base + "/account",
-	); w.Code != http.StatusOK ||
+	// The account page of login sends the reader to the combined page.
+	if w := b.get(base + "/account?n=linked"); w.Code != http.StatusSeeOther ||
+		w.Header().Get("Location") != "https://keyforge.cards/account?n=linked" {
+		t.Fatalf("account: %d %s", w.Code, w.Header().Get("Location"))
+	}
+
+	if w := b.do(http.MethodGet, base+"/api/me", nil, siteFetch); w.Code != http.StatusOK ||
 		!bytes.Contains(w.Body.Bytes(), []byte("Ada")) {
-		t.Fatalf("account: %d", w.Code)
+		t.Fatalf("api me: %d", w.Code)
 	}
 }
 
@@ -491,7 +494,9 @@ func TestCrossOriginPostsRefused(t *testing.T) {
 	}
 
 	// The account is intact.
-	if w := b.get(base + "/account"); !bytes.Contains(w.Body.Bytes(), []byte("Ada")) {
+	if w := b.do(http.MethodGet, base+"/api/me", nil, siteFetch); !bytes.Contains(
+		w.Body.Bytes(), []byte("Ada"),
+	) {
 		t.Fatal("the account changed")
 	}
 }
@@ -872,6 +877,8 @@ func TestDeleteAccount(t *testing.T) {
 // 204 and a new access token, and a form post still gets the page.
 func TestAccountNameAutosave(t *testing.T) {
 	h := newHarness(t)
+	// Without a cookie domain, login shows its own account page.
+	h.srv.o.CookieDomain = ""
 	b := h.browser(t)
 	b.signIn("https://keyforge.cards/")
 
@@ -899,6 +906,8 @@ func TestAccountNameAutosave(t *testing.T) {
 // a bad name comes back to the form with the text that the person typed.
 func TestAccountUsername(t *testing.T) {
 	h := newHarness(t)
+	// Without a cookie domain, login shows its own account page.
+	h.srv.o.CookieDomain = ""
 	b := h.browser(t)
 	b.signIn("https://keyforge.cards/")
 

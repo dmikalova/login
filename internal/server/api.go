@@ -38,6 +38,7 @@ func (s *Server) apiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /api/me", s.cors(s.apiAuthed(s.apiSetName)))
 	mux.HandleFunc("DELETE /api/me", s.cors(s.apiAuthed(s.apiDelete)))
 	mux.HandleFunc("PUT /api/me/avatar", s.cors(s.apiAuthed(s.apiSetAvatar)))
+	mux.HandleFunc("PUT /api/me/username", s.cors(s.apiAuthed(s.apiSetUsername)))
 	mux.HandleFunc("GET /api/avatars", s.cors(s.apiAuthed(s.apiAvatars)))
 	mux.HandleFunc("DELETE /api/identities/{id}", s.cors(s.apiAuthed(s.apiUnlink)))
 	mux.HandleFunc("POST /api/logout", s.cors(s.apiLogout))
@@ -129,9 +130,18 @@ func avatarJSON(a *client.Avatar, title string) *apiAvatar {
 	}
 }
 
+// apiLinkOption is a sign-in method that the account can add: a form POST
+// to Start with intent=link starts it.
+type apiLinkOption struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	Start string `json:"start"`
+}
+
 type apiIdentity struct {
 	ID            string    `json:"id"`
 	Provider      string    `json:"provider"`
+	Label         string    `json:"label"`
 	Email         string    `json:"email,omitempty"`
 	EmailVerified bool      `json:"emailVerified"`
 	Name          string    `json:"name,omitempty"`
@@ -151,16 +161,21 @@ func (s *Server) apiMe(w http.ResponseWriter, r *http.Request, c *client.Claims,
 
 	for _, id := range p.Identities {
 		linked = append(linked, id.Provider)
-		ids = append(ids, apiIdentity{ID: id.ID, Provider: id.Provider, Email: id.Email,
+		ids = append(ids, apiIdentity{ID: id.ID, Provider: id.Provider,
+			Label: s.providerLabel(id.Provider), Email: id.Email,
 			EmailVerified: id.EmailVerified, Name: id.Name, LastUsed: id.LastUsedAt})
 	}
 
 	linkable := []string{}
+	options := []apiLinkOption{}
 
 	if s.signInOn() {
 		for _, b := range s.buttons() {
 			if !slices.Contains(linked, b.ID) {
 				linkable = append(linkable, b.ID)
+				options = append(options, apiLinkOption{
+					ID: b.ID, Label: b.Label, Start: s.o.BaseURL + "/start/" + b.ID,
+				})
 			}
 		}
 	}
@@ -176,17 +191,19 @@ func (s *Server) apiMe(w http.ResponseWriter, r *http.Request, c *client.Claims,
 			// data-mk-role). Each site checks the role in the token again.
 			"roles": append([]string{}, p.User.Roles...),
 		},
-		"identities": ids,
-		"linkable":   linkable,
-		"email":      s.o.EmailOn && s.signInOn(),
-		"fresh":      authFresh(c, s.now),
+		"identities":  ids,
+		"linkable":    linkable,
+		"linkOptions": options,
+		"email":       s.o.EmailOn && s.signInOn(),
+		"fresh":       authFresh(c, s.now),
 		"urls": map[string]string{
-			"account": s.accountHome(),
-			"signOut": s.o.BaseURL + "/logout",
-			"export":  s.o.BaseURL + "/api/export",
-			"privacy": web.PrivacyURL,
-			"terms":   web.TermsURL,
-			"reauth":  s.client.StepUpURL(s.o.BaseURL + "/account"),
+			"account":   s.accountHome(),
+			"signOut":   s.o.BaseURL + "/logout",
+			"export":    s.o.BaseURL + "/api/export",
+			"privacy":   web.PrivacyURL,
+			"terms":     web.TermsURL,
+			"reauth":    s.client.StepUpURL(s.accountHome()),
+			"linkEmail": s.o.BaseURL + "/link/email",
 		},
 	})
 }
@@ -357,7 +374,7 @@ func (s *Server) apiDelete(
 			http.StatusForbidden,
 			map[string]string{
 				"error":  "reauth",
-				"reauth": s.client.StepUpURL(s.o.BaseURL + "/account"),
+				"reauth": s.client.StepUpURL(s.accountHome()),
 			},
 		)
 
@@ -395,4 +412,49 @@ func (s *Server) accountHome() string {
 	}
 
 	return s.o.BaseURL + "/account"
+}
+
+// apiSetUsername sets the user name. A bad, reserved or taken name is a 400
+// with the error code of the account page: ubad, ureserved or utaken.
+func (s *Server) apiSetUsername(
+	w http.ResponseWriter,
+	r *http.Request,
+	c *client.Claims,
+	sess store.Session,
+) {
+	var body struct {
+		Username string `json:"username"`
+	}
+
+	if !decodeBody(r, &body) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_request"})
+
+		return
+	}
+
+	u, err := s.svc.SetUsername(r.Context(), c.Subject, body.Username)
+
+	code := ""
+
+	switch {
+	case errors.Is(err, auth.ErrBadUsername):
+		code = "ubad"
+	case errors.Is(err, auth.ErrReservedUsername):
+		code = "ureserved"
+	case errors.Is(err, auth.ErrUsernameTaken):
+		code = "utaken"
+	case err != nil:
+		s.apiFail(w, "save the user name", err)
+
+		return
+	}
+
+	if code != "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": code})
+
+		return
+	}
+
+	s.reissue(w, r, sess)
+	writeJSON(w, http.StatusOK, map[string]string{"username": u.Username})
 }

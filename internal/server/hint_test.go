@@ -57,7 +57,7 @@ func TestHintKeptOnValidSession(t *testing.T) {
 	b.wantHint("api me", true)
 
 	b = preHint(t, h)
-	if w := b.get(base + "/account"); w.Code != http.StatusOK {
+	if w := b.get(base + "/account"); w.Code != http.StatusSeeOther {
 		t.Fatalf("account: %d", w.Code)
 	}
 

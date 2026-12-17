@@ -191,6 +191,7 @@ func (s *Server) loginRoutes() http.Handler {
 	mux.HandleFunc("POST /account/unlink", s.accountUnlink)
 	mux.HandleFunc("POST /account/delete", s.accountDelete)
 	mux.HandleFunc("GET /account/export", s.accountExport)
+	mux.HandleFunc("GET /link/email", s.linkEmailPage)
 	mux.HandleFunc("GET "+client.JWKSPath, s.jwks)
 	s.apiRoutes(mux)
 	s.serviceRoutes(mux)

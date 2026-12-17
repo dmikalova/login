@@ -55,6 +55,18 @@ templ emailForm(intent, ret, label string) {
 	</form>
 }
 
+// LinkEmailPage asks for an email address to add to the account.
+templ LinkEmailPage(me *Me, back string) {
+	@page("Add an email address", me) {
+		<section class="panel">
+			<h1>Add an email address</h1>
+			<p>We send a link to the address. Open it to add the address as a sign-in method.</p>
+			@emailForm("link", back, "Email me a link")
+			<p><a href={ templ.SafeURL(back) }>Back to your account</a></p>
+		</section>
+	}
+}
+
 // CheckEmailPage answers every email request the same way.
 templ CheckEmailPage(me *Me) {
 	@page("Check your email", me) {

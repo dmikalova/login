@@ -176,7 +176,7 @@ func (s *Server) start(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		f.Intent, f.LinkUser, f.Return = store.IntentLink, c.Subject, s.o.BaseURL+"/account"
+		f.Intent, f.LinkUser, f.Return = store.IntentLink, c.Subject, s.accountHome()
 	}
 
 	// Linking a second account must let the person pick another account.
@@ -297,11 +297,11 @@ func (s *Server) finish(
 
 		switch {
 		case errors.Is(err, auth.ErrIdentityTaken), errors.Is(err, auth.ErrEmailTaken):
-			http.Redirect(w, r, "/account?e=taken", http.StatusSeeOther)
+			http.Redirect(w, r, s.accountHome()+"?e=taken", http.StatusSeeOther)
 		case err != nil:
 			s.fail(w, r, "link an identity", err)
 		default:
-			http.Redirect(w, r, "/account?n=linked", http.StatusSeeOther)
+			http.Redirect(w, r, s.accountHome()+"?n=linked", http.StatusSeeOther)
 		}
 
 		return
@@ -393,7 +393,7 @@ func (s *Server) emailRequest(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		req.Intent, req.LinkUserID, req.Return = store.IntentLink, c.Subject, s.o.BaseURL+"/account"
+		req.Intent, req.LinkUserID, req.Return = store.IntentLink, c.Subject, s.accountHome()
 	}
 
 	setCookie(
@@ -602,7 +602,18 @@ func maskEmail(e string) string {
 // not move a signed-in reader to a return host, as the sign-in page does,
 // so the URL stays.
 func (s *Server) notFoundPage(w http.ResponseWriter, r *http.Request) {
-	if s.meOf(r) != nil {
+	if me := s.meOf(r); me != nil {
+		if home := s.accountHome(); home != s.o.BaseURL+"/account" {
+			s.render(w, r, http.StatusOK, web.MessagePage(web.MessageView{
+				Title:    "Your account",
+				Message:  "Your account settings are on one page for every site.",
+				Link:     home,
+				LinkText: "Go to your account",
+			}, me))
+
+			return
+		}
+
 		s.accountPage(w, r)
 
 		return

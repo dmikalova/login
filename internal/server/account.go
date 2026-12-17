@@ -40,6 +40,18 @@ var (
 
 func (s *Server) accountPage(w http.ResponseWriter, r *http.Request) {
 	s.requireSession(w, r, func(c *client.Claims, _ store.Session) {
+		// With a cookie domain, the account page of that domain has every
+		// setting of this page. The query keeps a notice or an error code.
+		if home := s.accountHome(); home != s.o.BaseURL+"/account" {
+			if r.URL.RawQuery != "" {
+				home += "?" + r.URL.RawQuery
+			}
+
+			http.Redirect(w, r, home, http.StatusSeeOther)
+
+			return
+		}
+
 		v, err := s.accountView(r, c)
 		if err != nil {
 			s.fail(w, r, "load the account", err)
@@ -73,7 +85,7 @@ func (s *Server) accountView(r *http.Request, c *client.Claims) (web.AccountView
 		Fresh:         authFresh(c, s.now),
 		TypedUsername: q.Get("u"),
 		AccountURL:    s.o.BaseURL + "/account",
-		ReAuthURL:     s.client.StepUpURL(s.o.BaseURL + "/account"),
+		ReAuthURL:     s.client.StepUpURL(s.accountHome()),
 	}
 
 	linked := map[string]bool{}
@@ -315,5 +327,20 @@ func (s *Server) accountUsername(w http.ResponseWriter, r *http.Request) {
 
 		s.reissue(w, r, sess)
 		http.Redirect(w, r, "/account?n=username#username", http.StatusSeeOther)
+	})
+}
+
+// linkEmailPage is the form that adds an email address to the account. The
+// account page of the cookie domain links here, since the form needs the
+// proof of work of this site.
+func (s *Server) linkEmailPage(w http.ResponseWriter, r *http.Request) {
+	if !s.o.EmailOn || !s.signInOn() {
+		http.NotFound(w, r)
+
+		return
+	}
+
+	s.requireSession(w, r, func(_ *client.Claims, _ store.Session) {
+		s.render(w, r, http.StatusOK, web.LinkEmailPage(s.meOf(r), s.accountHome()))
 	})
 }
