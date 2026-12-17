@@ -188,6 +188,7 @@ func (m *Memory) UpdateUser(_ context.Context, u User) error {
 	}
 
 	u.Roles = m.users[u.ID].Roles
+	u.Settings = m.users[u.ID].Settings
 	m.users[u.ID] = u
 
 	return nil
@@ -204,6 +205,33 @@ func (m *Memory) SetRoles(_ context.Context, userID string, roles []string) erro
 	}
 
 	u.Roles = sortedRoles(roles)
+	m.users[userID] = u
+
+	return nil
+}
+
+// SetSetting implements Store.
+func (m *Memory) SetSetting(_ context.Context, userID, key, value string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	u, ok := m.users[userID]
+	if !ok {
+		return ErrNotFound
+	}
+
+	settings := maps.Clone(u.Settings)
+	if settings == nil {
+		settings = map[string]string{}
+	}
+
+	if value == "" {
+		delete(settings, key)
+	} else {
+		settings[key] = value
+	}
+
+	u.Settings = settings
 	m.users[userID] = u
 
 	return nil

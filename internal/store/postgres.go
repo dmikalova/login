@@ -205,7 +205,7 @@ func (p *Postgres) TouchIdentity(ctx context.Context, id Identity) error {
 }
 
 const userCols = `id::text, display_name, COALESCE(username, ''), COALESCE(avatar_card, ''), avatar_crop,
-	roles, created_at, updated_at`
+	roles, settings, created_at, updated_at`
 
 func scanUser(row pgx.Row) (User, error) {
 	var u User
@@ -217,6 +217,7 @@ func scanUser(row pgx.Row) (User, error) {
 		&u.AvatarCard,
 		&u.AvatarCrop,
 		&u.Roles,
+		&u.Settings,
 		&u.CreatedAt,
 		&u.UpdatedAt,
 	)
@@ -270,6 +271,35 @@ func (p *Postgres) SetRoles(ctx context.Context, userID string, roles []string) 
 		userID,
 		sortedRoles(roles),
 	)
+	if err != nil {
+		return err
+	}
+
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+
+	return nil
+}
+
+// SetSetting implements Store.
+func (p *Postgres) SetSetting(ctx context.Context, userID, key, value string) error {
+	if !validID(userID) {
+		return ErrNotFound
+	}
+
+	q := `UPDATE login.users SET settings = settings || jsonb_build_object($2::text, $3::text),
+		updated_at = now() WHERE id = $1`
+	if value == "" {
+		q = `UPDATE login.users SET settings = settings - $2::text, updated_at = now() WHERE id = $1`
+	}
+
+	args := []any{userID, key}
+	if value != "" {
+		args = append(args, value)
+	}
+
+	tag, err := p.pool.Exec(ctx, q, args...)
 	if err != nil {
 		return err
 	}

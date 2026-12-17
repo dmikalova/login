@@ -43,7 +43,10 @@ type User struct {
 	AvatarCrop int
 	// Roles are the site roles of the user, sorted. Only SetRoles changes
 	// them: UpdateUser keeps them.
-	Roles     []string
+	Roles []string
+	// Settings are the settings of the person on every site, by key. Only
+	// SetSetting changes them: UpdateUser keeps them.
+	Settings  map[string]string
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
@@ -173,6 +176,9 @@ type Store interface {
 	// SetRoles replaces the site roles of a user. It fails with ErrNotFound
 	// for an unknown user.
 	SetRoles(ctx context.Context, userID string, roles []string) error
+	// SetSetting sets one setting of a user. An empty value removes the
+	// setting. It fails with ErrNotFound for an unknown user.
+	SetSetting(ctx context.Context, userID, key, value string) error
 	Identities(ctx context.Context, userID string) ([]Identity, error)
 	// DeleteIdentity removes an identity of a user. It fails with
 	// ErrLastIdentity for the last one.

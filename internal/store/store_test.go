@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
+	"maps"
 	"os"
 	"slices"
 	"testing"
@@ -800,6 +801,59 @@ func TestFindUsersByUsername(t *testing.T) {
 			got, err := s.FindUsers(ctx, "ada_lovelace")
 			if err != nil || len(got) != 1 || got[0].ID != u.ID {
 				t.Fatalf("by user name %v, %v", got, err)
+			}
+		})
+	}
+}
+
+func TestSettings(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			u, _ := newUser(t, s, ProviderGoogle, "g-settings", "settings@example.com", true)
+
+			if got, err := s.User(ctx, u.ID); err != nil || len(got.Settings) != 0 {
+				t.Fatalf("new user settings %v, %v", got.Settings, err)
+			}
+
+			for _, kv := range [][2]string{{"theme", "dis"}, {"gallery.intro", "seen"}, {"theme", "mars"}} {
+				if err := s.SetSetting(ctx, u.ID, kv[0], kv[1]); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			want := map[string]string{"theme": "mars", "gallery.intro": "seen"}
+			got, err := s.User(ctx, u.ID)
+			if err != nil || !maps.Equal(got.Settings, want) {
+				t.Fatalf("settings %v, %v", got.Settings, err)
+			}
+
+			// A profile update keeps the settings.
+			got.Settings, got.Name = nil, "New name"
+			if err := s.UpdateUser(ctx, got); err != nil {
+				t.Fatal(err)
+			}
+
+			if got, _ = s.User(ctx, u.ID); !maps.Equal(got.Settings, want) {
+				t.Fatalf("settings after an update %v", got.Settings)
+			}
+
+			if err := s.SetSetting(ctx, u.ID, "theme", ""); err != nil {
+				t.Fatal(err)
+			}
+
+			if got, _ = s.User(
+				ctx,
+				u.ID,
+			); !maps.Equal(
+				got.Settings,
+				map[string]string{"gallery.intro": "seen"},
+			) {
+				t.Fatalf("settings after a remove %v", got.Settings)
+			}
+
+			if err := s.SetSetting(ctx, NewID(), "theme", "dis"); !errors.Is(err, ErrNotFound) {
+				t.Fatalf("unknown user: %v", err)
 			}
 		})
 	}

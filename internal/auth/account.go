@@ -202,14 +202,15 @@ type Export struct {
 
 // ExportUser is the user row.
 type ExportUser struct {
-	ID         string    `json:"id"`
-	Name       string    `json:"display_name"`
-	Username   string    `json:"username,omitempty"`
-	AvatarCard string    `json:"avatar_card,omitempty"`
-	AvatarCrop int       `json:"avatar_crop_rule"`
-	Roles      []string  `json:"roles,omitempty"`
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	ID         string            `json:"id"`
+	Name       string            `json:"display_name"`
+	Username   string            `json:"username,omitempty"`
+	AvatarCard string            `json:"avatar_card,omitempty"`
+	AvatarCrop int               `json:"avatar_crop_rule"`
+	Roles      []string          `json:"roles,omitempty"`
+	Settings   map[string]string `json:"settings,omitempty"`
+	CreatedAt  time.Time         `json:"created_at"`
+	UpdatedAt  time.Time         `json:"updated_at"`
 }
 
 // ExportIdentity is one identity.
@@ -278,6 +279,7 @@ func (s *Service) Export(ctx context.Context, userID string) (Export, error) {
 			AvatarCard: u.AvatarCard,
 			AvatarCrop: u.AvatarCrop,
 			Roles:      u.Roles,
+			Settings:   u.Settings,
 			CreatedAt:  u.CreatedAt,
 			UpdatedAt:  u.UpdatedAt,
 		},

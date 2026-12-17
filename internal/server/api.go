@@ -23,6 +23,7 @@ import (
 //	GET    /api/me                 the profile, identities and links
 //	PATCH  /api/me                 {"name": "..."}
 //	PUT    /api/me/avatar          {"card": "<card id>"}
+//	PUT    /api/me/settings        {"key": "theme", "value": "dis"}; "" removes it
 //	DELETE /api/me                 {"confirm": "delete"}; needs a recent sign-in
 //	GET    /api/avatars?q=         card art search
 //	DELETE /api/identities/{id}    remove a sign-in method
@@ -39,6 +40,7 @@ func (s *Server) apiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/me", s.cors(s.apiAuthed(s.apiDelete)))
 	mux.HandleFunc("PUT /api/me/avatar", s.cors(s.apiAuthed(s.apiSetAvatar)))
 	mux.HandleFunc("PUT /api/me/username", s.cors(s.apiAuthed(s.apiSetUsername)))
+	mux.HandleFunc("PUT /api/me/settings", s.cors(s.apiAuthed(s.apiSetSetting)))
 	mux.HandleFunc("GET /api/avatars", s.cors(s.apiAuthed(s.apiAvatars)))
 	mux.HandleFunc("DELETE /api/identities/{id}", s.cors(s.apiAuthed(s.apiUnlink)))
 	mux.HandleFunc("POST /api/logout", s.cors(s.apiLogout))
@@ -191,6 +193,7 @@ func (s *Server) apiMe(w http.ResponseWriter, r *http.Request, c *client.Claims,
 			// data-mk-role). Each site checks the role in the token again.
 			"roles": append([]string{}, p.User.Roles...),
 		},
+		"settings":    settingsJSON(p.User.Settings),
 		"identities":  ids,
 		"linkable":    linkable,
 		"linkOptions": options,
@@ -457,4 +460,47 @@ func (s *Server) apiSetUsername(
 
 	s.reissue(w, r, sess)
 	writeJSON(w, http.StatusOK, map[string]string{"username": u.Username})
+}
+
+func settingsJSON(m map[string]string) map[string]string {
+	if m == nil {
+		return map[string]string{}
+	}
+
+	return m
+}
+
+// apiSetSetting sets one setting of the person (auth.Settings). An unknown
+// key or a bad value is a 400 {"error": "bad_setting"}.
+func (s *Server) apiSetSetting(
+	w http.ResponseWriter,
+	r *http.Request,
+	c *client.Claims,
+	_ store.Session,
+) {
+	var body struct {
+		Key   string `json:"key"`
+		Value string `json:"value"`
+	}
+
+	if !decodeBody(r, &body) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_request"})
+
+		return
+	}
+
+	u, err := s.svc.SetSetting(r.Context(), c.Subject, body.Key, body.Value)
+	if errors.Is(err, auth.ErrBadSetting) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_setting"})
+
+		return
+	}
+
+	if err != nil {
+		s.apiFail(w, "save a setting", err)
+
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{"settings": settingsJSON(u.Settings)})
 }

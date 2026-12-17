@@ -32,6 +32,13 @@ table "users" {
     null    = false
     default = 1
   }
+  # The settings of the person on every site, such as the theme. The keys
+  # and the values are short strings; auth.Settings lists the keys.
+  column "settings" {
+    type    = jsonb
+    null    = false
+    default = sql("'{}'::jsonb")
+  }
   # The site roles of the user, such as rulings-judge. client.Roles lists
   # them. Only the admin hub changes them.
   column "roles" {
