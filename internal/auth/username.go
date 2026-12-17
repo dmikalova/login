@@ -167,8 +167,7 @@ func (s *Service) AssignUsername(
 	return store.User{}, ErrUsernameTaken
 }
 
-// MergeNames makes the user name the only name of each user. A user
-// without a user name gets one from the old display name.
+// MergeNames gives a user name to each user without one.
 func (s *Service) MergeNames(ctx context.Context) (int, error) {
 	users, err := s.Store.UsersToRename(ctx)
 	if err != nil {
@@ -176,13 +175,7 @@ func (s *Service) MergeNames(ctx context.Context) (int, error) {
 	}
 
 	for i, u := range users {
-		if u.Username != "" {
-			u.Name, u.UpdatedAt = u.Username, s.now()
-			err = s.Store.UpdateUser(ctx, u)
-		} else {
-			_, err = s.AssignUsername(ctx, u, u.Name)
-		}
-
+		_, err = s.AssignUsername(ctx, u, u.Name)
 		if err != nil {
 			return i, fmt.Errorf("merge the names of user %s: %w", u.ID, err)
 		}

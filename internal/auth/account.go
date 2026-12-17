@@ -191,7 +191,6 @@ type Export struct {
 // ExportUser is the user row.
 type ExportUser struct {
 	ID         string            `json:"id"`
-	Name       string            `json:"display_name"`
 	Username   string            `json:"username,omitempty"`
 	AvatarCard string            `json:"avatar_card,omitempty"`
 	AvatarCrop int               `json:"avatar_crop_rule"`
@@ -262,7 +261,6 @@ func (s *Service) Export(ctx context.Context, userID string) (Export, error) {
 		ExportedAt: s.now().UTC(),
 		User: ExportUser{
 			ID:         u.ID,
-			Name:       u.Name,
 			Username:   u.Username,
 			AvatarCard: u.AvatarCard,
 			AvatarCrop: u.AvatarCrop,

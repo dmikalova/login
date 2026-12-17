@@ -127,10 +127,9 @@ func (p *Postgres) CreateUser(ctx context.Context, u User, first Identity) (User
 	err := pgx.BeginFunc(ctx, p.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(
 			ctx,
-			`INSERT INTO login.users (id, display_name, avatar_card, avatar_crop, created_at, updated_at)
-			 VALUES ($1, $2, $3, $4, $5, $6)`,
+			`INSERT INTO login.users (id, avatar_card, avatar_crop, created_at, updated_at)
+			 VALUES ($1, $2, $3, $4, $5)`,
 			u.ID,
-			u.Name,
 			nullText(u.AvatarCard),
 			u.AvatarCrop,
 			u.CreatedAt,
@@ -204,7 +203,7 @@ func (p *Postgres) TouchIdentity(ctx context.Context, id Identity) error {
 	return nil
 }
 
-const userCols = `id::text, display_name, COALESCE(username, ''), COALESCE(avatar_card, ''), avatar_crop,
+const userCols = `id::text, COALESCE(username, ''), COALESCE(avatar_card, ''), avatar_crop,
 	roles, settings, created_at, updated_at`
 
 func scanUser(row pgx.Row) (User, error) {
@@ -212,7 +211,6 @@ func scanUser(row pgx.Row) (User, error) {
 
 	err := row.Scan(
 		&u.ID,
-		&u.Name,
 		&u.Username,
 		&u.AvatarCard,
 		&u.AvatarCrop,
@@ -224,6 +222,8 @@ func scanUser(row pgx.Row) (User, error) {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return User{}, ErrNotFound
 	}
+
+	u.Name = u.Username
 
 	return u, err
 }
@@ -315,10 +315,9 @@ func (p *Postgres) SetSetting(ctx context.Context, userID, key, value string) er
 func (p *Postgres) UpdateUser(ctx context.Context, u User) error {
 	tag, err := p.pool.Exec(
 		ctx,
-		`UPDATE login.users SET display_name = $2, avatar_card = $3, avatar_crop = $4, updated_at = $5,
-		 username = $6 WHERE id = $1`,
+		`UPDATE login.users SET avatar_card = $2, avatar_crop = $3, updated_at = $4,
+		 username = $5 WHERE id = $1`,
 		u.ID,
-		u.Name,
 		nullText(u.AvatarCard),
 		u.AvatarCrop,
 		u.UpdatedAt,
@@ -459,7 +458,7 @@ func (p *Postgres) FindUsers(ctx context.Context, query string) ([]User, error) 
 func (p *Postgres) UsersWithRole(ctx context.Context, role string) ([]User, error) {
 	rows, err := p.pool.Query(
 		ctx,
-		`SELECT `+userCols+` FROM login.users WHERE $1 = ANY(roles) ORDER BY lower(display_name), id`,
+		`SELECT `+userCols+` FROM login.users WHERE $1 = ANY(roles) ORDER BY lower(username), id`,
 		role,
 	)
 	if err != nil {
@@ -964,7 +963,7 @@ func (p *Postgres) Cleanup(ctx context.Context, now time.Time) error {
 func (p *Postgres) UsersToRename(ctx context.Context) ([]User, error) {
 	rows, err := p.pool.Query(ctx,
 		`SELECT `+userCols+` FROM login.users
-		 WHERE username IS NULL OR display_name <> username ORDER BY created_at, id`)
+		 WHERE username IS NULL ORDER BY created_at, id`)
 	if err != nil {
 		return nil, err
 	}

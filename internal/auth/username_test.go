@@ -131,8 +131,9 @@ func TestMergeNames(t *testing.T) {
 		}
 	}
 
+	// Only the users without a user name get one: the name is the user name.
 	n, err := f.svc.MergeNames(ctx)
-	if err != nil || n != 3 {
+	if err != nil || n != 2 {
 		t.Fatalf("merged %d, %v", n, err)
 	}
 

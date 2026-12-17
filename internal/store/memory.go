@@ -849,7 +849,7 @@ func (m *Memory) UsersToRename(_ context.Context) ([]User, error) {
 	var out []User
 
 	for _, u := range m.users {
-		if u.Username == "" || u.Name != u.Username {
+		if u.Username == "" {
 			out = append(out, u)
 		}
 	}
