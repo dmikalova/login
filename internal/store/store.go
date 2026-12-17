@@ -187,8 +187,11 @@ type Store interface {
 	DeleteUser(ctx context.Context, id string) error
 	// FindUsers finds users by user ID, by email or by user name.
 	FindUsers(ctx context.Context, query string) ([]User, error)
-	// UsersWithRole returns the users with a site role, by display name.
+	// UsersWithRole returns the users with a site role, by name.
 	UsersWithRole(ctx context.Context, role string) ([]User, error)
+	// UsersToRename returns the users without a user name, or with a name
+	// that is not their user name.
+	UsersToRename(ctx context.Context) ([]User, error)
 	UserCount(ctx context.Context) (int, error)
 
 	CreateSession(ctx context.Context, s Session, refreshHash []byte) error

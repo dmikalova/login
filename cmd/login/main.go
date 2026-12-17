@@ -91,6 +91,13 @@ func run() error {
 		},
 	}
 
+	// Make the user name the only name of each account before serving.
+	if n, err := svc.MergeNames(startCtx); err != nil {
+		log.Error("merge the names", "error", err, "done", n)
+	} else if n > 0 {
+		log.Info("names merged", "users", n)
+	}
+
 	opts := server.Options{
 		Service:      svc,
 		BaseURL:      cfg.BaseURL,

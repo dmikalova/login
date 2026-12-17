@@ -36,7 +36,6 @@ import (
 // with credentials, then call again.
 func (s *Server) apiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/me", s.cors(s.apiAuthed(s.apiMe)))
-	mux.HandleFunc("PATCH /api/me", s.cors(s.apiAuthed(s.apiSetName)))
 	mux.HandleFunc("DELETE /api/me", s.cors(s.apiAuthed(s.apiDelete)))
 	mux.HandleFunc("PUT /api/me/avatar", s.cors(s.apiAuthed(s.apiSetAvatar)))
 	mux.HandleFunc("PUT /api/me/username", s.cors(s.apiAuthed(s.apiSetUsername)))
@@ -221,33 +220,6 @@ func decodeBody(r *http.Request, v any) bool {
 	d.DisallowUnknownFields()
 
 	return d.Decode(v) == nil
-}
-
-func (s *Server) apiSetName(
-	w http.ResponseWriter,
-	r *http.Request,
-	c *client.Claims,
-	sess store.Session,
-) {
-	var body struct {
-		Name string `json:"name"`
-	}
-
-	if !decodeBody(r, &body) {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_request"})
-
-		return
-	}
-
-	u, err := s.svc.SetName(r.Context(), c.Subject, body.Name)
-	if err != nil {
-		s.apiFail(w, "save the name", err)
-
-		return
-	}
-
-	s.reissue(w, r, sess)
-	writeJSON(w, http.StatusOK, map[string]string{"name": u.Name})
 }
 
 func (s *Server) apiSetAvatar(

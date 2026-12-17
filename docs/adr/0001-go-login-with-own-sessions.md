@@ -81,7 +81,7 @@ that every site checks offline.**
   stale cookie does not make the sites ask on each page. An expired access
   token keeps the cookie, because the script refreshes it.
 - The access token is a JWS with EdDSA (Ed25519) and a key ID. It carries the
-  user ID, the session ID, the auth time, the display name, the user name
+  user ID, the session ID, the auth time, the name (the user name, ADR 0006), the user name
   (`usr`, when the user set one), the avatar, the admin flag and the site
   roles (`rol`, ADR 0005).
 - The sites check it offline against `/.well-known/jwks.json`. The client

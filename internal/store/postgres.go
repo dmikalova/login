@@ -959,3 +959,15 @@ func (p *Postgres) Cleanup(ctx context.Context, now time.Time) error {
 
 	return nil
 }
+
+// UsersToRename implements Store.
+func (p *Postgres) UsersToRename(ctx context.Context) ([]User, error) {
+	rows, err := p.pool.Query(ctx,
+		`SELECT `+userCols+` FROM login.users
+		 WHERE username IS NULL OR display_name <> username ORDER BY created_at, id`)
+	if err != nil {
+		return nil, err
+	}
+
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (User, error) { return scanUser(r) })
+}

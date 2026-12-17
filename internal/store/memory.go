@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"maps"
 	"slices"
@@ -835,6 +836,26 @@ func (m *Memory) PageViews(_ context.Context, since time.Time) ([]PageView, erro
 			a.Site+" "+a.Path+" "+string(a.Visitor),
 			b.Site+" "+b.Path+" "+string(b.Visitor),
 		)
+	})
+
+	return out, nil
+}
+
+// UsersToRename implements Store.
+func (m *Memory) UsersToRename(_ context.Context) ([]User, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	var out []User
+
+	for _, u := range m.users {
+		if u.Username == "" || u.Name != u.Username {
+			out = append(out, u)
+		}
+	}
+
+	slices.SortFunc(out, func(a, b User) int {
+		return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), strings.Compare(a.ID, b.ID))
 	})
 
 	return out, nil

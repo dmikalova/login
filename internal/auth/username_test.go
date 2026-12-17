@@ -65,3 +65,82 @@ func TestSetUsername(t *testing.T) {
 		t.Errorf("the token has the user name %q, %v", c.Username, err)
 	}
 }
+
+func TestUsernameBase(t *testing.T) {
+	for in, want := range map[string]string{
+		"Ada Lovelace":                 "AdaLovelace",
+		"Đặng Thị Ánh":                 "DangThiAnh",
+		"Ödön-Ürge":                    "OdonUrge",
+		"Łukasz Strauß Øster":          "LukaszStraussOster",
+		"Bartholomew Montgomery Smith": "BartholomewMontgomer",
+		"李":                            fallbackUsername,
+		"":                             fallbackUsername,
+		"Admin":                        fallbackUsername,
+	} {
+		if got := UsernameBase(in); got != want {
+			t.Errorf("UsernameBase(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestSignUpGetsUsername(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+
+	var got []string
+
+	for i, name := range []string{"Ada Lovelace", "Ada Lovelace", "", ""} {
+		u, err := f.svc.SignIn(ctx, External{
+			Provider: store.ProviderGoogle, Subject: string(rune('a' + i)), Name: name,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if u.Name != u.Username {
+			t.Errorf("name %q is not the user name %q", u.Name, u.Username)
+		}
+
+		got = append(got, u.Username)
+	}
+
+	want := []string{"AdaLovelace", "AdaLovelace2", "player1", "player2"}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("user names %v, want %v", got, want)
+
+			break
+		}
+	}
+}
+
+func TestMergeNames(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+
+	for i, u := range []store.User{
+		{Name: "Ada Lovelace", Username: "ada"},
+		{Name: "Ada Lovelace"},
+		{Name: "AdaLovelace"},
+	} {
+		u.CreatedAt = t0.Add(time.Duration(i) * time.Minute)
+		if _, _, err := f.svc.Store.CreateUser(ctx, u, store.Identity{
+			Provider: store.ProviderGoogle, Subject: string(rune('a' + i)),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	n, err := f.svc.MergeNames(ctx)
+	if err != nil || n != 3 {
+		t.Fatalf("merged %d, %v", n, err)
+	}
+
+	if left, _ := f.svc.Store.UsersToRename(ctx); len(left) != 0 {
+		t.Errorf("users left to rename: %+v", left)
+	}
+
+	if n, _ := f.svc.MergeNames(ctx); n != 0 {
+		t.Errorf("a second merge renamed %d users", n)
+	}
+}

@@ -68,7 +68,7 @@ type Claims struct {
 	// AuthTime is the time of the last interactive sign-in of the session.
 	// The admin step-up check reads it.
 	AuthTime int64 `json:"auth_time"`
-	// Name is the display name of the user.
+	// Name is the user name. It is the only name of an account (ADR 0006).
 	Name string `json:"name,omitempty"`
 	// Username is the unique user name, or "" for none. The public pages of
 	// the sites use it, such as decks.keyforge.cards/u/<name>.

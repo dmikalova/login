@@ -469,8 +469,9 @@ func TestProfileExportDelete(t *testing.T) {
 	)
 	tok, _ := f.svc.NewSession(ctx, u.ID, store.ProviderGoogle)
 
-	if u, _ := f.svc.SetName(ctx, u.ID, "  New\u0000 Name\n "); u.Name != "New Name" {
-		t.Fatalf("name %q", u.Name)
+	if u, _ := f.svc.SetUsername(ctx, u.ID, " New_Name "); u.Name != "New_Name" ||
+		u.Username != "New_Name" {
+		t.Fatalf("name %q, user name %q", u.Name, u.Username)
 	}
 
 	if _, err := f.svc.SetAvatar(ctx, u.ID, "mercy-sanctum"); !errors.Is(err, ErrUnknownCard) {

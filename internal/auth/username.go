@@ -6,7 +6,11 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/dmikalova/login/internal/store"
 )
@@ -61,7 +65,8 @@ func CheckUsername(name string) (string, error) {
 	return n, nil
 }
 
-// SetUsername changes the user name. A user can change the case of their
+// SetUsername changes the user name, which is also the name that the sites
+// show. A user can change the case of their
 // own name.
 func (s *Service) SetUsername(ctx context.Context, userID, name string) (store.User, error) {
 	n, err := CheckUsername(name)
@@ -78,7 +83,7 @@ func (s *Service) SetUsername(ctx context.Context, userID, name string) (store.U
 		return u, nil
 	}
 
-	u.Username, u.UpdatedAt = n, s.now()
+	u.Username, u.Name, u.UpdatedAt = n, n, s.now()
 
 	if err := s.Store.UpdateUser(ctx, u); err != nil {
 		if errors.Is(err, store.ErrUsernameTaken) {
@@ -89,4 +94,99 @@ func (s *Service) SetUsername(ctx context.Context, userID, name string) (store.U
 	}
 
 	return u, nil
+}
+
+// fallbackUsername starts the user name of a person whose provider name has
+// too few letters.
+const fallbackUsername = "player"
+
+// maxUsernameTries bounds the numbered names that AssignUsername tries.
+const maxUsernameTries = 1000
+
+// unaccented spells the letters that have no decomposition into ASCII.
+var unaccented = strings.NewReplacer(
+	"Đ", "D", "đ", "d", "Ł", "L", "ł", "l", "Ø", "O", "ø", "o",
+	"ß", "ss", "Æ", "AE", "æ", "ae", "Œ", "OE", "œ", "oe", "Þ", "Th", "þ", "th",
+)
+
+// UsernameBase makes a user name from a provider name: the letters and
+// digits without their accents, at most MaxUsername.
+func UsernameBase(name string) string {
+	var b strings.Builder
+
+	for _, r := range norm.NFKD.String(unaccented.Replace(name)) {
+		if r < unicode.MaxASCII && (unicode.IsLetter(r) || unicode.IsDigit(r)) {
+			b.WriteRune(r)
+		}
+	}
+
+	out := b.String()
+	if len(out) > MaxUsername {
+		out = out[:MaxUsername]
+	}
+
+	if _, err := CheckUsername(out); err != nil {
+		return fallbackUsername
+	}
+
+	return out
+}
+
+// numbered is the base with the number n at its end, cut to fit MaxUsername.
+func numbered(base string, n int) string {
+	suffix := strconv.Itoa(n)
+
+	return base[:min(len(base), MaxUsername-len(suffix))] + suffix
+}
+
+// AssignUsername gives the user the first free user name made from the
+// provider name: the base, then the base with 2, 3 and so on.
+func (s *Service) AssignUsername(
+	ctx context.Context,
+	u store.User,
+	name string,
+) (store.User, error) {
+	base := UsernameBase(name)
+
+	for i := 1; i <= maxUsernameTries; i++ {
+		n := base
+		if i > 1 || base == fallbackUsername {
+			n = numbered(base, i)
+		}
+
+		u.Username, u.Name, u.UpdatedAt = n, n, s.now()
+
+		err := s.Store.UpdateUser(ctx, u)
+		if errors.Is(err, store.ErrUsernameTaken) {
+			continue
+		}
+
+		return u, err
+	}
+
+	return store.User{}, ErrUsernameTaken
+}
+
+// MergeNames makes the user name the only name of each user. A user
+// without a user name gets one from the old display name.
+func (s *Service) MergeNames(ctx context.Context) (int, error) {
+	users, err := s.Store.UsersToRename(ctx)
+	if err != nil {
+		return 0, err
+	}
+
+	for i, u := range users {
+		if u.Username != "" {
+			u.Name, u.UpdatedAt = u.Username, s.now()
+			err = s.Store.UpdateUser(ctx, u)
+		} else {
+			_, err = s.AssignUsername(ctx, u, u.Name)
+		}
+
+		if err != nil {
+			return i, fmt.Errorf("merge the names of user %s: %w", u.ID, err)
+		}
+	}
+
+	return len(users), nil
 }

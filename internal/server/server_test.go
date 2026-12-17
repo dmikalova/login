@@ -875,33 +875,6 @@ func TestDeleteAccount(t *testing.T) {
 
 // The account page saves the name as the person types: a JSON request gets
 // 204 and a new access token, and a form post still gets the page.
-func TestAccountNameAutosave(t *testing.T) {
-	h := newHarness(t)
-	// Without a cookie domain, login shows its own account page.
-	h.srv.o.CookieDomain = ""
-	b := h.browser(t)
-	b.signIn("https://keyforge.cards/")
-
-	w := b.do(http.MethodPost, base+"/account/name", url.Values{"name": {"Ada"}},
-		map[string]string{"Sec-Fetch-Site": "same-origin", "Accept": "application/json"})
-	c, err := h.srv.verifier.Verify(context.Background(), b.cookies[client.CookieName])
-	if w.Code != http.StatusNoContent || err != nil || c.Name != "Ada" {
-		t.Fatalf("autosave: %d, token name %q, %v", w.Code, c.Name, err)
-	}
-
-	if !bytes.Contains(b.get(base+"/account").Body.Bytes(), []byte(`value="Ada"`)) {
-		t.Error("the account page does not show the saved name")
-	}
-
-	if w := b.post(
-		base+"/account/name",
-		url.Values{"name": {"Ada L"}},
-	); w.Code != http.StatusSeeOther ||
-		w.Header().Get("Location") != "/account?n=saved" {
-		t.Errorf("form post: %d %s", w.Code, w.Header().Get("Location"))
-	}
-}
-
 // The account page sets the user name. The token and /api/me carry it, and
 // a bad name comes back to the form with the text that the person typed.
 func TestAccountUsername(t *testing.T) {
@@ -918,8 +891,8 @@ func TestAccountUsername(t *testing.T) {
 	}
 
 	c, err := h.srv.verifier.Verify(context.Background(), b.cookies[client.CookieName])
-	if err != nil || c.Username != "Ada_L" {
-		t.Errorf("the token has the user name %q, %v", c.Username, err)
+	if err != nil || c.Username != "Ada_L" || c.Name != "Ada_L" {
+		t.Errorf("the token has the user name %q and the name %q, %v", c.Username, c.Name, err)
 	}
 
 	page := b.get(base + "/account").Body.String()

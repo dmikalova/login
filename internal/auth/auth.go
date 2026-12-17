@@ -185,7 +185,7 @@ func (s *Service) SignIn(ctx context.Context, ext External) (store.User, error) 
 
 	s.count(ctx, ext.Provider, store.KindSignUp)
 
-	return u, nil
+	return s.AssignUsername(ctx, u, ext.Name)
 }
 
 func identityOf(userID string, ext External, now time.Time) store.Identity {

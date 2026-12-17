@@ -156,18 +156,6 @@ func (s *Service) Profile(ctx context.Context, userID string) (Profile, error) {
 	return Profile{User: u, Identities: ids}, nil
 }
 
-// SetName changes the display name.
-func (s *Service) SetName(ctx context.Context, userID, name string) (store.User, error) {
-	u, err := s.Store.User(ctx, userID)
-	if err != nil {
-		return store.User{}, err
-	}
-
-	u.Name, u.UpdatedAt = CleanName(name), s.now()
-
-	return u, s.Store.UpdateUser(ctx, u)
-}
-
 // SetAvatar changes the avatar to a card with art.
 func (s *Service) SetAvatar(ctx context.Context, userID, cardID string) (store.User, error) {
 	ix := s.index()
