@@ -35,6 +35,7 @@ func TestSettingsAPI(t *testing.T) {
 
 	for _, body := range []string{
 		`{"key":"gallery.intro","value":"always"}`,
+		`{"key":"decks.intro","value":"seen"}`,
 		`{"key":"theme","value":"dis"}`,
 		`{"key":"mode","value":"dark"}`,
 	} {
@@ -43,7 +44,9 @@ func TestSettingsAPI(t *testing.T) {
 		}
 	}
 
-	want := map[string]string{"gallery.intro": "always", "theme": "dis", "mode": "dark"}
+	want := map[string]string{
+		"gallery.intro": "always", "decks.intro": "seen", "theme": "dis", "mode": "dark",
+	}
 	if got := settings(); !maps.Equal(got, want) {
 		t.Errorf("settings = %v, want %v", got, want)
 	}
@@ -57,7 +60,7 @@ func TestSettingsAPI(t *testing.T) {
 
 	if got := settings(); !maps.Equal(
 		got,
-		map[string]string{"gallery.intro": "always", "mode": "dark"},
+		map[string]string{"gallery.intro": "always", "decks.intro": "seen", "mode": "dark"},
 	) {
 		t.Errorf("after remove = %v", got)
 	}
@@ -65,6 +68,7 @@ func TestSettingsAPI(t *testing.T) {
 	for _, body := range []string{
 		`{"key":"color","value":"red"}`,
 		`{"key":"gallery.intro","value":"never"}`,
+		`{"key":"decks.intro","value":"never"}`,
 		`{"key":"theme","value":"Bad Theme"}`,
 	} {
 		if w := b.putJSON(base+"/api/me/settings", body); w.Code != http.StatusBadRequest {

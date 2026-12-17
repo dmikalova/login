@@ -22,10 +22,14 @@ var Settings = map[string]func(string) bool{
 	"theme": themeName.MatchString,
 	// The light or dark mode of every site: an mklv-ui mode, or "system".
 	"mode": regexp.MustCompile(`^[a-z]{1,16}$`).MatchString,
-	// The first-visit dialog of the gallery search help: "seen" after the
-	// first visit, or "always" to open it on every visit.
-	"gallery.intro": func(v string) bool { return v == "seen" || v == "always" },
+	// The first-visit dialogs of the gallery and the decks search help:
+	// "seen" after the first visit, or "always" to open it on every visit.
+	"gallery.intro": introValue,
+	"decks.intro":   introValue,
 }
+
+// introValue is the test of a first-visit dialog setting.
+func introValue(v string) bool { return v == "seen" || v == "always" }
 
 // SetSetting sets one setting of the user, and returns the user.
 func (s *Service) SetSetting(ctx context.Context, userID, key, value string) (store.User, error) {
