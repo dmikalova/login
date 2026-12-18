@@ -13,11 +13,6 @@ table "users" {
     type = uuid
     null = false
   }
-  # Not read or written since ADR 0006. Drop it after this version is live.
-  column "display_name" {
-    type = text
-    null = true
-  }
   # The user name: unique in any case, for the public pages of the sites,
   # such as decks.keyforge.cards/u/<name>. It is optional.
   column "username" {
