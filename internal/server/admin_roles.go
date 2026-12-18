@@ -14,8 +14,10 @@ import (
 // roleDescriptions tell the admin what each site role allows. Every role of
 // client.Roles needs one: a test checks it.
 var roleDescriptions = map[string]string{
-	client.RoleRulingsJudge:  "Drafts rulings and approves them on learn.keyforge.cards.",
-	client.RoleRulingsEditor: "Edits the wording of rulings and gives the editor approval on learn.keyforge.cards.",
+	client.RoleRulingsJudge:    "Drafts rulings and approves them on learn.keyforge.cards.",
+	client.RoleRulingsEditor:   "Edits the wording of rulings and gives the editor approval on learn.keyforge.cards.",
+	client.RoleRulingsProposer: "Proposes new rulings and changes on learn.keyforge.cards, with no approval.",
+	client.RoleRulingsViewer:   "Reads the rulings review on learn.keyforge.cards and changes nothing.",
 }
 
 // adminRolesPage lists each site role and the users who have it.

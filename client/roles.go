@@ -14,10 +14,15 @@ const (
 	// RoleRulingsEditor edits the wording of rulings and gives the editor
 	// approval on learn.keyforge.cards.
 	RoleRulingsEditor = "rulings-editor"
+	// RoleRulingsProposer proposes new rulings and changes on
+	// learn.keyforge.cards, without an approval.
+	RoleRulingsProposer = "rulings-proposer"
+	// RoleRulingsViewer reads the rulings review on learn.keyforge.cards.
+	RoleRulingsViewer = "rulings-viewer"
 )
 
 // Roles lists every site role, in the order of the admin hub.
-var Roles = []string{RoleRulingsJudge, RoleRulingsEditor}
+var Roles = []string{RoleRulingsJudge, RoleRulingsEditor, RoleRulingsProposer, RoleRulingsViewer}
 
 // KnownRole reports whether a role is in Roles.
 func KnownRole(role string) bool {
