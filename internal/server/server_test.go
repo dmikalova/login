@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/dmikalova/keyforge-data/card"
+	kfui "github.com/dmikalova/keyforge-ui"
 
 	"github.com/dmikalova/login/client"
 	"github.com/dmikalova/login/internal/auth"
@@ -705,6 +706,28 @@ func TestAdminHub(t *testing.T) {
 	h.srv.status.last, h.srv.status.checked = nil, *h.now
 	h.srv.status.sites = nil
 
+	home := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" {
+			http.NotFound(w, r)
+
+			return
+		}
+
+		_, _ = io.WriteString(
+			w,
+			`<head><meta property="og:image" content="https://decks.keyforge.cards/d/x/pile.webp?v=p1&amp;s=2">`+
+				`<meta property="og:image:width" content="1200"><meta property="og:image:height" content="860"></head>`,
+		)
+	}))
+	t.Cleanup(home.Close)
+
+	cards, _ := kfui.AppByID(kfui.Gallery)
+	decks, _ := kfui.AppByID(kfui.Decks)
+	h.srv.previews.sites = []previewSite{
+		{App: decks, Home: home.URL},
+		{App: cards, Home: home.URL + "/missing"},
+	}
+
 	w := adminRequest(b, "/", http.MethodGet, nil)
 	if w.Code != http.StatusOK || w.Header().Get("X-Robots-Tag") == "" {
 		t.Fatalf("admin: %d %s", w.Code, w.Body.String())
@@ -712,13 +735,20 @@ func TestAdminHub(t *testing.T) {
 
 	// The previews and the themes of keyforge-ui.
 	for path, want := range map[string]string{
-		"/previews": `alt="The link preview of Cards"`,
+		"/previews": `src="https://decks.keyforge.cards/d/x/pile.webp?v=p1&amp;s=2" width="1200" height="860"`,
 		"/themes":   `class="panel theme-card"`,
 	} {
 		if w := adminRequest(b, path, http.MethodGet, nil); w.Code != http.StatusOK ||
 			!bytes.Contains(w.Body.Bytes(), []byte(want)) {
 			t.Fatalf("%s: %d", path, w.Code)
 		}
+	}
+
+	// A site that does not answer shows the static preview of keyforge-ui.
+	if w := adminRequest(b, "/previews", http.MethodGet, nil); !bytes.Contains(
+		w.Body.Bytes(), []byte("Static preview: the home page did not answer"),
+	) {
+		t.Error("no static preview for a site that does not answer")
 	}
 
 	// Lookup and export write the audit log.

@@ -40,7 +40,7 @@ templ AdminPage(v AdminView) {
 			case "audit":
 				@adminAudit(v)
 			case "previews":
-				@adminPreviews()
+				@adminPreviews(v)
 			case "themes":
 				@adminThemes()
 			default:
@@ -352,20 +352,37 @@ templ adminAudit(v AdminView) {
 	</section>
 }
 
-// adminPreviews shows the link preview and the landing page tile of each
-// site, as keyforge-ui embeds them. Run `mage previews` in keyforge-ui to
-// make them again.
-templ adminPreviews() {
+// adminPreviews shows the link preview of each home page, as a chat app
+// sees it, and the landing page tile of each site.
+templ adminPreviews(v AdminView) {
 	<section class="panel">
 		<h1>Previews</h1>
-		<p class="muted">The link preview (1200 × 630) and the landing page tile (600 × 600) of each site, from keyforge-ui.</p>
+		<p class="muted">The link preview of each home page, read from its og:image at most 5 minutes ago, and the landing page tile. A static image comes from keyforge-ui: run <code>mage previews</code> there to make them again.</p>
 	</section>
-	for _, p := range previewRows() {
+	for _, p := range v.Previews {
 		<section class="panel preview-row">
 			<h2><a href={ templ.SafeURL(p.URL) }>{ p.Name }</a></h2>
 			<div class="preview-pair">
-				<img class="og" src={ p.Preview } width="1200" height="630" alt={ "The link preview of " + p.Name } loading="lazy"/>
-				<img class="tile" src={ p.Tile } width="600" height="600" alt={ "The tile of " + p.Name } loading="lazy"/>
+				<figure>
+					<img class="og" src={ p.Preview } width={ strconv.Itoa(p.Width) } height={ strconv.Itoa(p.Height) } alt={ "The link preview of " + p.Name } loading="lazy"/>
+					<figcaption class="muted">
+						if p.Live {
+							Live link preview
+						} else {
+							Static preview: the home page did not answer
+						}
+					</figcaption>
+				</figure>
+				<figure>
+					<img class="tile" src={ p.Tile } alt={ "The tile of " + p.Name } loading="lazy"/>
+					<figcaption class="muted">
+						if p.TileLive {
+							Live tile
+						} else {
+							Static tile
+						}
+					</figcaption>
+				</figure>
 			</div>
 		</section>
 	}

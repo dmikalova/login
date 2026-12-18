@@ -82,6 +82,7 @@ type Server struct {
 	log      *slog.Logger
 	now      func() time.Time
 	status   *statusChecker
+	previews *previewChecker
 	visits   *visits.Keys
 
 	startBucket   *ratelimit.Bucket
@@ -141,6 +142,7 @@ func New(o Options) *Server {
 	}
 
 	s.status = newStatusChecker(o.Sites, o.HTTP, o.Now)
+	s.previews = newPreviewChecker(o.HTTP, o.Now)
 	s.visits = &visits.Keys{Store: o.Service.Store, Now: o.Now}
 
 	return s
@@ -235,7 +237,8 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 
 	csp := strings.Join([]string{
 		"default-src 'self'",
-		"img-src 'self' https://storage.googleapis.com",
+		// The Previews page shows the live images of the sites.
+		"img-src 'self' https://storage.googleapis.com https://keyforge.cards https://*.keyforge.cards",
 		strings.Join(append([]string{"style-src 'self'"}, styles...), " "),
 		"style-src-attr 'unsafe-inline'",
 		strings.Join(append([]string{"script-src 'self'"}, scripts...), " "),

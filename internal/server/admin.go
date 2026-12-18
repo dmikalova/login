@@ -43,7 +43,7 @@ func (s *Server) adminRoutes() http.Handler {
 	pages.HandleFunc("POST /roles/{role}/add", s.adminRoleAdd)
 	pages.HandleFunc("POST /roles/{role}/remove", s.adminRoleRemove)
 	pages.HandleFunc("GET /audit", s.adminAudit)
-	pages.HandleFunc("GET /previews", s.adminStatic("previews"))
+	pages.HandleFunc("GET /previews", s.adminPreviews)
 	pages.HandleFunc("GET /themes", s.adminStatic("themes"))
 	// Every other path gets the 404 page: the overview with a notice.
 	pages.Handle("GET /", layout.NotFoundView(http.HandlerFunc(s.adminOverview)))
@@ -413,6 +413,12 @@ func (s *Server) adminAudit(w http.ResponseWriter, r *http.Request) {
 
 // adminStatic serves a hub page that shows only build-time data: the
 // previews and the themes of keyforge-ui.
+func (s *Server) adminPreviews(w http.ResponseWriter, r *http.Request) {
+	v := s.adminView(r, "previews")
+	v.Previews = s.previews.Rows(r.Context())
+	s.render(w, r, http.StatusOK, web.AdminPage(v))
+}
+
 func (s *Server) adminStatic(section string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		s.render(w, r, http.StatusOK, web.AdminPage(s.adminView(r, section)))

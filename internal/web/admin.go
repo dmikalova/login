@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/mklv-ui/theme"
 
 	"github.com/dmikalova/login/internal/queryerrors"
@@ -94,6 +93,8 @@ type AdminView struct {
 
 	Audit []AuditRow
 
+	Previews []PreviewRow
+
 	// Traffic is the report of the page views of TrafficDays days.
 	Traffic     visits.Report
 	TrafficDays int
@@ -132,25 +133,17 @@ func one(f float64) string { return strconv.FormatFloat(f, 'f', 1, 64) }
 // PreviewRow is one site on the Previews page: its link preview and its
 // square tile on the landing page.
 type PreviewRow struct {
-	Name    string
-	URL     string
+	Name string
+	URL  string
+	// Preview is the og:image of the home page, or the static preview of
+	// keyforge-ui if the page did not answer: Live is false then.
 	Preview string
-	Tile    string
-}
-
-// previewRows lists the previews of every site, from keyforge-ui.
-func previewRows() []PreviewRow {
-	rows := make([]PreviewRow, 0, len(kfui.Apps))
-	for _, a := range kfui.Apps {
-		rows = append(rows, PreviewRow{
-			Name:    a.Name,
-			URL:     a.URL(),
-			Preview: Asset(a.PreviewFile()),
-			Tile:    Asset(a.TileFile()),
-		})
-	}
-
-	return rows
+	Width   int
+	Height  int
+	Live    bool
+	// Tile is the live tile of the landing page, or its static picture.
+	Tile     string
+	TileLive bool
 }
 
 // Swatch is one color role of a theme.

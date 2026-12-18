@@ -408,6 +408,15 @@ td {
   align-items: start;
 }
 
+.preview-pair figure {
+  margin: 0;
+}
+
+.preview-pair figcaption {
+  font-size: 0.8rem;
+  margin-top: 0.25rem;
+}
+
 .preview-pair img {
   width: 100%;
   height: auto;
