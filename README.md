@@ -279,11 +279,11 @@ set to that database.
 
 The schema is `login` in the Supabase `mklv` database. CI applies
 `db/schema.hcl` with Atlas before each deploy, and refuses a drop. Apply a
-drop by hand with the session URL, then push:
+drop by hand, then push. Docker must run:
 
 ```sh
-atlas schema apply --url "$DATABASE_URL_SESSION" --to file://db/schema.hcl \
-  --dev-url docker://postgres/15/dev --schema login
+mage db:diff
+mage db:apply
 ```
 
 ## License

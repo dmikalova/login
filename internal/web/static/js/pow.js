@@ -47,10 +47,13 @@
           if (status) status.textContent = "";
           // An answer is good for 10 minutes (pow.Lifetime). Get a new one
           // before then, for a page that stays open.
-          setTimeout(() => {
-            started = null;
-            run();
-          }, 9 * 60 * 1000);
+          setTimeout(
+            () => {
+              started = null;
+              run();
+            },
+            9 * 60 * 1000,
+          );
         })
         .catch(() => {
           started = null;

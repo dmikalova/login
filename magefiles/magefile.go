@@ -1,7 +1,7 @@
 //go:build mage
 
-// login developer tasks. The ci namespace comes from project-standards'
-// shared ci package. Run `mage -l` to list them, and
+// login developer tasks. The ci and db namespaces come from project-standards'
+// shared ci and db packages. Run `mage -l` to list them, and
 // `mage ci:fix && mage ci:check` before calling work done.
 package main
 
@@ -22,6 +22,8 @@ import (
 
 	// mage:import ci
 	"github.com/dmikalova/project-standards/ci"
+	// mage:import db
+	_ "github.com/dmikalova/project-standards/db"
 	"github.com/magefile/mage/sh"
 )
 
