@@ -15,10 +15,6 @@ import (
 	"github.com/dmikalova/login/internal/web"
 )
 
-// previewTTL is how long the hub keeps the link previews before it reads
-// the home pages again.
-const previewTTL = 5 * time.Minute
-
 // previewPageBytes bounds the read of a home page: the meta tags are in the
 // head.
 const previewPageBytes = 256 << 10
@@ -41,14 +37,9 @@ type previewSite struct {
 type previewChecker struct {
 	sites []previewSite
 	http  *http.Client
-	now   func() time.Time
-
-	mu      sync.Mutex
-	last    []web.PreviewRow
-	checked time.Time
 }
 
-func newPreviewChecker(c *http.Client, now func() time.Time) *previewChecker {
+func newPreviewChecker(c *http.Client) *previewChecker {
 	if c == nil {
 		c = &http.Client{Timeout: 4 * time.Second}
 	}
@@ -58,19 +49,13 @@ func newPreviewChecker(c *http.Client, now func() time.Time) *previewChecker {
 		sites = append(sites, previewSite{App: a, Home: a.URL() + "/"})
 	}
 
-	return &previewChecker{sites: sites, http: c, now: now}
+	return &previewChecker{sites: sites, http: c}
 }
 
-// Rows returns the previews of every app, at most previewTTL old. The
-// tiles are live too: a new random seed at each read.
+// Rows returns the previews of every app, read now: a random preview, such
+// as the landing page or the gallery, is new at each read. The tiles get a
+// new random seed too.
 func (c *previewChecker) Rows(ctx context.Context) []web.PreviewRow {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
-	if c.last != nil && c.now().Sub(c.checked) < previewTTL {
-		return c.last
-	}
-
 	out := make([]web.PreviewRow, len(c.sites))
 	seed := kfui.RandomTileSeed()
 
@@ -81,8 +66,6 @@ func (c *previewChecker) Rows(ctx context.Context) []web.PreviewRow {
 	}
 
 	wg.Wait()
-
-	c.last, c.checked = out, c.now()
 
 	return out
 }

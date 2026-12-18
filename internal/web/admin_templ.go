@@ -1614,7 +1614,7 @@ func adminPreviews(v AdminView) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 141, "<section class=\"panel\"><h1>Previews</h1><p class=\"muted\">The link preview of each home page, read from its og:image at most 5 minutes ago, and the landing page tile. A static image comes from keyforge-ui: run <code>mage previews</code> there to make them again.</p></section>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 141, "<section class=\"panel\"><h1>Previews</h1><p class=\"muted\">The link preview of each home page, read from its og:image when this page loads, and the landing page tile. A static image comes from keyforge-ui: run <code>mage previews</code> there to make them again.</p></section>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

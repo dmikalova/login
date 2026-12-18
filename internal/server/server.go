@@ -142,7 +142,7 @@ func New(o Options) *Server {
 	}
 
 	s.status = newStatusChecker(o.Sites, o.HTTP, o.Now)
-	s.previews = newPreviewChecker(o.HTTP, o.Now)
+	s.previews = newPreviewChecker(o.HTTP)
 	s.visits = &visits.Keys{Store: o.Service.Store, Now: o.Now}
 
 	return s
