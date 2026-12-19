@@ -19,10 +19,19 @@ const (
 	RoleRulingsProposer = "rulings-proposer"
 	// RoleRulingsViewer reads the rulings review on learn.keyforge.cards.
 	RoleRulingsViewer = "rulings-viewer"
+	// RoleRulingsEditorTimingChart edits and publishes the Comprehensive
+	// Timing Chart on learn.keyforge.cards.
+	RoleRulingsEditorTimingChart = "rulings-editor-timing-chart"
+	// RoleRulingsAgentic sees the agentic proposals on learn.keyforge.cards:
+	// the proposals that an agent wrote, before they go to the reviewers.
+	RoleRulingsAgentic = "rulings-agentic"
 )
 
 // Roles lists every site role, in the order of the admin hub.
-var Roles = []string{RoleRulingsJudge, RoleRulingsEditor, RoleRulingsProposer, RoleRulingsViewer}
+var Roles = []string{
+	RoleRulingsJudge, RoleRulingsEditor, RoleRulingsProposer, RoleRulingsViewer,
+	RoleRulingsEditorTimingChart, RoleRulingsAgentic,
+}
 
 // KnownRole reports whether a role is in Roles.
 func KnownRole(role string) bool {

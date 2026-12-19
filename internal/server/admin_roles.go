@@ -18,6 +18,10 @@ var roleDescriptions = map[string]string{
 	client.RoleRulingsEditor:   "Edits the wording of rulings and gives the editor approval on learn.keyforge.cards.",
 	client.RoleRulingsProposer: "Proposes new rulings and changes on learn.keyforge.cards, with no approval.",
 	client.RoleRulingsViewer:   "Reads the rulings review on learn.keyforge.cards and changes nothing.",
+	client.RoleRulingsEditorTimingChart: "Approves and publishes the edits of the Comprehensive Timing Chart " +
+		"on learn.keyforge.cards.",
+	client.RoleRulingsAgentic: "Sees the agentic proposals on learn.keyforge.cards and moves them " +
+		"to the reviewers or discards them.",
 }
 
 // adminRolesPage lists each site role and the users who have it.
