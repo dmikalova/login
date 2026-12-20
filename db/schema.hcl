@@ -638,3 +638,67 @@ table "site_deletes" {
     columns = [column.next_at]
   }
 }
+
+# The Discord servers whose roles give site roles (ADR 0007). The bot of the
+# service must be a member of the server. A server that is not enabled gives
+# no roles, but keeps its links.
+table "discord_guilds" {
+  schema = schema.login
+
+  column "guild_id" {
+    type = text
+    null = false
+  }
+  column "name" {
+    type = text
+    null = false
+  }
+  column "enabled" {
+    type    = boolean
+    null    = false
+    default = true
+  }
+  column "created_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+
+  primary_key {
+    columns = [column.guild_id]
+  }
+}
+
+# A link from a Discord role of a server to a site role (ADR 0007). A member
+# of the server with the Discord role gets the site role in addition to the
+# roles that an admin gives.
+table "discord_role_links" {
+  schema = schema.login
+
+  column "guild_id" {
+    type = text
+    null = false
+  }
+  column "discord_role_id" {
+    type = text
+    null = false
+  }
+  column "discord_role_name" {
+    type = text
+    null = false
+  }
+  column "role" {
+    type = text
+    null = false
+  }
+
+  primary_key {
+    columns = [column.guild_id, column.discord_role_id, column.role]
+  }
+
+  foreign_key "discord_role_links_guild_fk" {
+    columns     = [column.guild_id]
+    ref_columns = [table.discord_guilds.column.guild_id]
+    on_delete   = CASCADE
+  }
+}

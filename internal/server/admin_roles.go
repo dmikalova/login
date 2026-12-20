@@ -51,6 +51,15 @@ func (s *Server) renderRoles(w http.ResponseWriter, r *http.Request, v web.Admin
 		v.Roles = append(v.Roles, g)
 	}
 
+	sync, err := s.discordSync(r)
+	if err != nil {
+		s.fail(w, r, "read the Discord role sync", err)
+
+		return
+	}
+
+	v.Discord = sync
+
 	s.render(w, r, status, web.AdminPage(v))
 }
 

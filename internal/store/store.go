@@ -289,6 +289,22 @@ type Store interface {
 	// of a pending delete. An unknown one gives ErrNotFound.
 	FailSiteDelete(ctx context.Context, d SiteDelete) error
 
+	// DiscordGuilds returns the Discord servers whose roles give site
+	// roles, by name.
+	DiscordGuilds(ctx context.Context) ([]DiscordGuild, error)
+	// SaveDiscordGuild adds a server, or sets the name and the switch of
+	// a server.
+	SaveDiscordGuild(ctx context.Context, g DiscordGuild) error
+	// DeleteDiscordGuild removes a server and its links.
+	DeleteDiscordGuild(ctx context.Context, id string) error
+	// DiscordRoleLinks returns every link of every server.
+	DiscordRoleLinks(ctx context.Context) ([]DiscordRoleLink, error)
+	// AddDiscordRoleLink adds a link. A link that exists stays. A server
+	// that is not stored gives ErrNotFound.
+	AddDiscordRoleLink(ctx context.Context, l DiscordRoleLink) error
+	// DeleteDiscordRoleLink removes a link.
+	DeleteDiscordRoleLink(ctx context.Context, l DiscordRoleLink) error
+
 	// Cleanup deletes the expired tokens, challenges and sessions, the
 	// salts of the past days, the page views after PageViewRetention, the
 	// query errors after QueryErrorRetention, and

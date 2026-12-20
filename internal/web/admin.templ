@@ -3,6 +3,7 @@ package web
 import (
 	"github.com/dmikalova/mklv-ui/layout"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -284,6 +285,7 @@ templ adminRoles(v AdminView) {
 		<h1>Roles</h1>
 		<p class="muted">A site role gives a user rights on every KF Cards site that checks it. A change reaches the user within 15 minutes.</p>
 	</section>
+	@adminDiscordSync(v)
 	for _, g := range v.Roles {
 		<section class="panel">
 			<h2>{ g.Name }</h2>
@@ -315,6 +317,95 @@ templ adminRoles(v AdminView) {
 			</form>
 		</section>
 	}
+}
+
+templ adminDiscordSync(v AdminView) {
+	<section class="panel" id="discord">
+		<h2>Discord role sync</h2>
+		<p class="muted">A link gives a site role to each member of a Discord server with a Discord role. The user must connect the Discord account on the account page. These roles add to the roles below: a link never takes a role away. A Discord role can give only these roles: { strings.Join(v.Discord.SiteRoles, ", ") }. The editor roles stay manual.</p>
+		if !v.Discord.On {
+			<p class="error">The bot token is not set (DISCORD_BOT_TOKEN). The links give no roles.</p>
+		}
+		if v.Discord.Error != "" {
+			<p class="error">{ v.Discord.Error }</p>
+		}
+		for _, g := range v.Discord.Guilds {
+			<div class="discord-guild">
+				<div class="inline">
+					<h3>{ g.Name }</h3>
+					if g.Enabled {
+						<span>On</span>
+					} else {
+						<span class="muted">Off: gives no roles</span>
+					}
+					<code>{ g.ID }</code>
+					<form method="post" action={ templ.SafeURL(v.Base + "/discord/" + g.ID + "/enable") }>
+						if g.Enabled {
+							<input type="hidden" name="enabled" value="false"/>
+							<button type="submit" class="secondary">Turn off</button>
+						} else {
+							<input type="hidden" name="enabled" value="true"/>
+							<button type="submit">Turn on</button>
+						}
+					</form>
+					<form method="post" action={ templ.SafeURL(v.Base + "/discord/" + g.ID + "/delete") }>
+						<button type="submit" class="danger">Remove server</button>
+					</form>
+				</div>
+				if len(g.Links) == 0 {
+					<p class="muted">No links. This server gives no roles.</p>
+				}
+				<ul class="identities">
+					for _, l := range g.Links {
+						<li>
+							<span><strong>{ "@" + l.DiscordRoleName }</strong>{ " gives " }<code>{ l.Role }</code></span>
+							<form method="post" action={ templ.SafeURL(v.Base + "/discord/" + g.ID + "/links/delete") }>
+								<input type="hidden" name="discord_role_id" value={ l.DiscordRoleID }/>
+								<input type="hidden" name="role" value={ l.Role }/>
+								<button type="submit" class="danger">Remove</button>
+							</form>
+						</li>
+					}
+				</ul>
+				if len(g.Roles) > 0 {
+					<form method="post" action={ templ.SafeURL(v.Base + "/discord/" + g.ID + "/links") } class="inline">
+						<label>
+							Discord role
+							<select name="discord_role_id" required>
+								for _, r := range g.Roles {
+									<option value={ r.ID }>{ "@" + r.Name }</option>
+								}
+							</select>
+						</label>
+						<label>
+							Site role
+							<select name="role" required>
+								for _, r := range v.Discord.SiteRoles {
+									<option value={ r }>{ r }</option>
+								}
+							</select>
+						</label>
+						<button type="submit">Add link</button>
+					</form>
+				}
+			</div>
+		}
+		if len(v.Discord.Addable) > 0 {
+			<form method="post" action={ templ.SafeURL(v.Base + "/discord") } class="inline">
+				<label>
+					Server of the bot
+					<select name="guild_id" required>
+						for _, g := range v.Discord.Addable {
+							<option value={ g.ID }>{ g.Name }</option>
+						}
+					</select>
+				</label>
+				<button type="submit">Add server</button>
+			</form>
+		} else if v.Discord.On && v.Discord.Error == "" {
+			<p class="muted">To add a server, invite the bot to it. The bot needs no permission to read the roles.</p>
+		}
+	</section>
 }
 
 templ adminAudit(v AdminView) {

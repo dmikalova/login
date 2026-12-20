@@ -23,13 +23,22 @@ const ServiceDiscordRolePath = "/api/service/discord-role/"
 // the role.
 const ServiceRolePath = "/api/service/role/"
 
+// ServiceUserPath is the service API path of a user, before the user ID.
+const ServiceUserPath = "/api/service/user/"
+
 // ServiceUser is a user as the service API gives it.
 type ServiceUser struct {
-	ID       string   `json:"id"`
-	Name     string   `json:"name"`
-	Username string   `json:"username"`
-	Roles    []string `json:"roles"`
-	Admin    bool     `json:"admin"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Username string `json:"username"`
+	// Roles are the roles at the time of the request: the roles that an
+	// admin gave and the roles of the Discord roles (ADR 0007). The list of
+	// the users of a role leaves them out.
+	Roles []string `json:"roles"`
+	Admin bool     `json:"admin"`
+	// DiscordID is the Discord account that the user signs in with, or ""
+	// for none. Only UserByID gives it.
+	DiscordID string `json:"discord_id,omitempty"`
 }
 
 // HasRole reports whether the user has a role.
@@ -89,6 +98,16 @@ func (c *Client) RoleUsers(ctx context.Context, secret, role string) ([]ServiceU
 	return users, c.serviceGet(ctx, secret, ServiceRolePath+url.PathEscape(role), &users)
 }
 
+// UserByID returns a user with the roles at the time of the request. A site
+// checks them before a change, because the roles in a token can be up to 15
+// minutes old. secret is the service secret of the login service. It returns
+// ErrNoUser for an unknown user.
+func (c *Client) UserByID(ctx context.Context, secret, userID string) (ServiceUser, error) {
+	var u ServiceUser
+
+	return u, c.serviceGet(ctx, secret, ServiceUserPath+url.PathEscape(userID), &u)
+}
+
 // serviceGet reads one answer of the service API into out.
 func (c *Client) serviceGet(ctx context.Context, secret, path string, out any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.loginURL+path, nil)
@@ -105,7 +124,11 @@ func (c *Client) serviceGet(ctx context.Context, secret, path string, out any) e
 
 	defer func() { _ = resp.Body.Close() }()
 
-	if resp.StatusCode != http.StatusOK {
+	switch resp.StatusCode {
+	case http.StatusOK:
+	case http.StatusNotFound:
+		return ErrNoUser
+	default:
 		return fmt.Errorf("ask the login service: status %d", resp.StatusCode)
 	}
 

@@ -27,6 +27,8 @@ type Memory struct {
 	qerrs       map[qerrKey]QueryError
 	siteDeletes map[siteDeleteKey]SiteDelete
 	inbox       []InboxItem
+	guilds      map[string]DiscordGuild
+	links       []DiscordRoleLink
 }
 
 // viewKey is the primary key of a page_views row.
@@ -61,6 +63,7 @@ func NewMemory() *Memory {
 		views:       map[viewKey]PageView{},
 		qerrs:       map[qerrKey]QueryError{},
 		siteDeletes: map[siteDeleteKey]SiteDelete{},
+		guilds:      map[string]DiscordGuild{},
 	}
 }
 

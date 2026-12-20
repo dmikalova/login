@@ -52,6 +52,43 @@ type RoleGroup struct {
 	Members     []RoleMember
 }
 
+// DiscordSync is the setup of the Discord role sync.
+type DiscordSync struct {
+	// On is false without a bot token: the sync gives no roles.
+	On bool
+	// Error is a failed Discord lookup. The stored setup still shows.
+	Error  string
+	Guilds []DiscordGuild
+	// Addable are the servers of the bot that are not set up.
+	Addable []DiscordOption
+	// SiteRoles are the site roles that a Discord role may give.
+	SiteRoles []string
+}
+
+// DiscordGuild is a set-up Discord server with its links.
+type DiscordGuild struct {
+	ID      string
+	Name    string
+	Enabled bool
+	Links   []DiscordLink
+	// Roles are the Discord roles of the server, for a new link. They are
+	// empty when Discord did not answer.
+	Roles []DiscordOption
+}
+
+// DiscordLink gives a site role to the members with a Discord role.
+type DiscordLink struct {
+	DiscordRoleID   string
+	DiscordRoleName string
+	Role            string
+}
+
+// DiscordOption is a Discord server or role in a select.
+type DiscordOption struct {
+	ID   string
+	Name string
+}
+
 // RoleMember is one user with a site role.
 type RoleMember struct {
 	ID       string
@@ -91,6 +128,8 @@ type AdminView struct {
 	Users []AdminUser
 
 	Roles []RoleGroup
+	// Discord is the Discord role sync of the roles page (ADR 0007).
+	Discord DiscordSync
 
 	Audit []AuditRow
 

@@ -86,9 +86,37 @@ type Service struct {
 	Signer  Signer
 	Avatars avatar.Source
 	Mailer  Mailer
+	// Discord gives the roles of the Discord roles of a user (ADR 0007).
+	// Nil gives none.
+	Discord RoleSource
 	Config  Config
 	Log     *slog.Logger
 	Now     func() time.Time
+}
+
+// RoleSource gives site roles from outside the store.
+type RoleSource interface {
+	Roles(ctx context.Context, userID string) ([]string, error)
+}
+
+// Roles returns the roles of a user: the roles that an admin gave, and the
+// roles of the Discord roles of the user. A failed Discord lookup gives
+// fewer roles, never more.
+func (s *Service) Roles(ctx context.Context, u store.User) []string {
+	out := slices.Clone(u.Roles)
+
+	if s.Discord != nil {
+		extra, err := s.Discord.Roles(ctx, u.ID)
+		if err != nil {
+			s.log().Warn("read the Discord roles", "user", u.ID, "error", err)
+		}
+
+		out = append(out, extra...)
+	}
+
+	slices.Sort(out)
+
+	return append([]string{}, slices.Compact(out)...)
 }
 
 func (s *Service) now() time.Time {
@@ -367,7 +395,7 @@ func (s *Service) Access(ctx context.Context, sess store.Session) (string, error
 		Username: u.Username,
 		Avatar:   s.AvatarOf(u),
 		Admin:    s.IsAdmin(u.ID),
-		Roles:    u.Roles,
+		Roles:    s.Roles(ctx, u),
 	}
 
 	return s.Signer.Sign(c)

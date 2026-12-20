@@ -33,6 +33,12 @@ var Roles = []string{
 	RoleCodexEditorTimingChart, RoleCodexAgentic,
 }
 
+// DiscordRoles lists the site roles that a Discord role may give (ADR
+// 0007). The editor roles publish, so only an admin gives them.
+var DiscordRoles = []string{
+	RoleCodexViewer, RoleCodexProposer, RoleCodexAgentic, RoleCodexJudge,
+}
+
 // LegacyRoles maps the old names of the Codex roles to the new ones. The
 // login service renames the stored roles at start, and a token from before
 // the rename reads with the new names.

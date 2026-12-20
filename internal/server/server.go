@@ -20,6 +20,7 @@ import (
 
 	"github.com/dmikalova/login/client"
 	"github.com/dmikalova/login/internal/auth"
+	"github.com/dmikalova/login/internal/discordroles"
 	"github.com/dmikalova/login/internal/keys"
 	"github.com/dmikalova/login/internal/oauth"
 	"github.com/dmikalova/login/internal/pow"
@@ -68,6 +69,10 @@ type Options struct {
 	// ServiceSecret is the bearer secret of the service API. Empty turns
 	// the API off.
 	ServiceSecret string
+	// DiscordBot lists the servers and the roles of the bot for the
+	// Discord role sync on the admin hub (ADR 0007). Nil or a bot without
+	// a token turns the admin forms off.
+	DiscordBot *discordroles.API
 }
 
 // Server serves the routes.

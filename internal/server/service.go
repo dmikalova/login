@@ -16,6 +16,7 @@ import (
 // the API is off.
 //
 //	GET /api/service/discord/{id}         the user of a Discord account: ID, name, roles
+//	GET /api/service/user/{id}            a user: ID, name, roles, Discord account
 //	GET /api/service/discord-role/{role}  the Discord account IDs of the users with a role
 //	GET /api/service/role/{role}          the users with a role: ID, name, user name
 func (s *Server) serviceRoutes(mux *http.ServeMux) {
@@ -23,6 +24,54 @@ func (s *Server) serviceRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+client.ServiceDiscordRolePath+"{role}",
 		s.serviceAuth(s.serviceDiscordRole))
 	mux.HandleFunc("GET "+client.ServiceRolePath+"{role}", s.serviceAuth(s.serviceRole))
+	mux.HandleFunc("GET "+client.ServiceUserPath+"{id}", s.serviceAuth(s.serviceUser))
+}
+
+// serviceUser gives a user with the roles at the time of the request.
+func (s *Server) serviceUser(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	u, err := s.svc.Store.User(ctx, r.PathValue("id"))
+	if errors.Is(err, store.ErrNotFound) {
+		http.Error(w, "no such user", http.StatusNotFound)
+
+		return
+	}
+
+	var ids []store.Identity
+	if err == nil {
+		ids, err = s.svc.Store.Identities(ctx, u.ID)
+	}
+
+	if err != nil {
+		s.o.Log.Error("read a user", "error", err)
+		http.Error(w, "the user could not be read", http.StatusInternalServerError)
+
+		return
+	}
+
+	out := s.serviceUserOf(r, u)
+
+	for _, id := range ids {
+		if id.Provider == store.ProviderDiscord {
+			out.DiscordID = id.Subject
+
+			break
+		}
+	}
+
+	writeJSON(w, http.StatusOK, out)
+}
+
+// serviceUserOf gives a user with the roles at the time of the request.
+func (s *Server) serviceUserOf(r *http.Request, u store.User) client.ServiceUser {
+	return client.ServiceUser{
+		ID:       u.ID,
+		Name:     u.Name,
+		Username: u.Username,
+		Roles:    s.svc.Roles(r.Context(), u),
+		Admin:    s.svc.IsAdmin(u.ID),
+	}
 }
 
 // serviceRole lists the users with a role, without their other roles.
@@ -117,11 +166,5 @@ func (s *Server) serviceDiscord(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, client.ServiceUser{
-		ID:       u.ID,
-		Name:     u.Name,
-		Username: u.Username,
-		Roles:    append([]string{}, u.Roles...),
-		Admin:    s.svc.IsAdmin(u.ID),
-	})
+	writeJSON(w, http.StatusOK, s.serviceUserOf(r, u))
 }

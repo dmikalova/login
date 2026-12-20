@@ -59,6 +59,9 @@ type Config struct {
 	GoogleClientSecret  string
 	DiscordClientID     string
 	DiscordClientSecret string
+	// DiscordBotToken is the token of the bot that reads the Discord roles
+	// of the users (ADR 0007). Empty turns the Discord role sync off.
+	DiscordBotToken string
 
 	// SESRoleARN is the AWS role that may send the login email. The
 	// service assumes it with the ID token of its service account.
@@ -104,6 +107,7 @@ type secrets struct {
 	GoogleClientSecret     string `json:"GOOGLE_CLIENT_SECRET"`
 	DiscordClientID        string `json:"DISCORD_CLIENT_ID"`
 	DiscordClientSecret    string `json:"DISCORD_CLIENT_SECRET"`
+	DiscordBotToken        string `json:"DISCORD_BOT_TOKEN"`
 	SESRoleARN             string `json:"SES_ROLE_ARN"`
 	AdminUserIDs           string `json:"ADMIN_USER_IDS"`
 	SNSTopicARNs           string `json:"SNS_TOPIC_ARNS"`
@@ -140,6 +144,7 @@ func Load(path string) (Config, error) {
 		GoogleClientSecret:  strings.TrimSpace(s.GoogleClientSecret),
 		DiscordClientID:     strings.TrimSpace(s.DiscordClientID),
 		DiscordClientSecret: strings.TrimSpace(s.DiscordClientSecret),
+		DiscordBotToken:     strings.TrimSpace(s.DiscordBotToken),
 		SESRoleARN:          strings.TrimSpace(s.SESRoleARN),
 		Admins:              splitList(s.AdminUserIDs),
 		SNSTopicARNs:        splitFields(s.SNSTopicARNs),
@@ -254,6 +259,10 @@ func (c Config) Missing() []string {
 
 	if !c.DiscordReady() {
 		out = append(out, "DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET: Discord sign-in is off")
+	}
+
+	if c.DiscordBotToken == "" {
+		out = append(out, "DISCORD_BOT_TOKEN: the Discord roles give no site roles")
 	}
 
 	if !c.EmailReady() {

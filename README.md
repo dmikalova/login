@@ -46,7 +46,8 @@ login.keyforge.cards:
 
 admin.keyforge.cards: overview (accounts, sign-ins per provider per day, the
 site status panel), the page view counts of the sites (Traffic, ADR 0002),
-user lookup with export and delete, the site roles (Roles, ADR 0005), the audit log, the link previews and
+user lookup with export and delete, the site roles and the Discord role sync (Roles, ADR 0005 and
+ADR 0007), the audit log, the link previews and
 tiles of each site, and the house themes in dark and light.
 Each site keeps its own feedback on its own `/admin` pages.
 
@@ -170,6 +171,7 @@ without its keys is off: its button does not show, and the log has a warning.
 | `KEY_ENCRYPTION_KEY`                         | Seals the signing keys; needed for sign-in |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`   | Google sign-in                             |
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | Discord sign-in                            |
+| `DISCORD_BOT_TOKEN`                          | The Discord role sync (ADR 0007)           |
 | `SES_ROLE_ARN`                               | Email sign-in: the AWS role that may send  |
 | `ADMIN_USER_IDS`                             | The admins, comma-separated user IDs       |
 | `SNS_TOPIC_ARNS`                             | The SNS topics that the hook accepts       |

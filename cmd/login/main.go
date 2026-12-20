@@ -20,6 +20,7 @@ import (
 	"github.com/dmikalova/login/internal/auth"
 	"github.com/dmikalova/login/internal/avatar"
 	"github.com/dmikalova/login/internal/config"
+	"github.com/dmikalova/login/internal/discordroles"
 	"github.com/dmikalova/login/internal/inbox"
 	"github.com/dmikalova/login/internal/keys"
 	"github.com/dmikalova/login/internal/mail"
@@ -37,6 +38,8 @@ const (
 	shutdownTimeout   = 20 * time.Second
 	startupTimeout    = 30 * time.Second
 	datasetTimeout    = 90 * time.Second
+	// discordTimeout bounds a Discord call inside a token refresh.
+	discordTimeout = 5 * time.Second
 )
 
 func main() {
@@ -79,10 +82,15 @@ func run() error {
 	defer db.Close()
 
 	avatars := loadAvatars(ctx, cfg, log)
+	bot := &discordroles.API{
+		Token: cfg.DiscordBotToken,
+		HTTP:  &http.Client{Timeout: discordTimeout},
+	}
 
 	svc := &auth.Service{
 		Store:   db,
 		Avatars: avatars,
+		Discord: &discordroles.Resolver{API: bot, Store: db},
 		Log:     log,
 		Config: auth.Config{
 			Issuer:   cfg.BaseURL,
@@ -110,6 +118,7 @@ func run() error {
 		},
 		Sites:         server.DefaultSites,
 		ServiceSecret: cfg.ServiceSecret,
+		DiscordBot:    bot,
 		Version:       cfg.Version,
 		Dev:           cfg.Dev,
 		Log:           log,
