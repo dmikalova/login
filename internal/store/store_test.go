@@ -858,3 +858,37 @@ func TestSettings(t *testing.T) {
 		})
 	}
 }
+
+func TestRenameRoles(t *testing.T) {
+	p, ok := stores(t)["postgres"].(*Postgres)
+	if !ok {
+		t.Skip("no LOGIN_TEST_DATABASE_URL")
+	}
+
+	ctx := context.Background()
+	u, _ := newUser(t, p, ProviderGoogle, "g-rename", "rename@example.com", true)
+
+	if err := p.SetRoles(
+		ctx,
+		u.ID,
+		[]string{"rulings-judge", "codex-judge", "rulings-agentic", "x"},
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	for range 2 {
+		if err := p.renameRoles(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got, err := p.User(ctx, u.ID)
+	if want := []string{
+		"codex-agentic",
+		"codex-judge",
+		"x",
+	}; err != nil ||
+		!slices.Equal(got.Roles, want) {
+		t.Errorf("roles %v, %v, want %v", got.Roles, err, want)
+	}
+}

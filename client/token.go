@@ -76,7 +76,7 @@ type Claims struct {
 	Avatar   *Avatar `json:"av,omitempty"`
 	// Admin is true for a user in the admin allowlist of the login service.
 	Admin bool `json:"adm,omitempty"`
-	// Roles are the site roles of the user, such as rulings-judge. An admin
+	// Roles are the site roles of the user, such as codex-judge. An admin
 	// sets them on the admin hub.
 	Roles []string `json:"rol,omitempty"`
 }

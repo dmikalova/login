@@ -35,7 +35,7 @@ table "users" {
     null    = false
     default = sql("'{}'::jsonb")
   }
-  # The site roles of the user, such as rulings-judge. client.Roles lists
+  # The site roles of the user, such as codex-judge. client.Roles lists
   # them. Only the admin hub changes them.
   column "roles" {
     type    = sql("text[]")

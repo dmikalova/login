@@ -14,13 +14,14 @@ import (
 // roleDescriptions tell the admin what each site role allows. Every role of
 // client.Roles needs one: a test checks it.
 var roleDescriptions = map[string]string{
-	client.RoleRulingsJudge:    "Drafts rulings and approves them on codex.keyforge.cards.",
-	client.RoleRulingsEditor:   "Edits the wording of rulings and gives the editor approval on codex.keyforge.cards.",
-	client.RoleRulingsProposer: "Proposes new rulings and changes on codex.keyforge.cards, with no approval.",
-	client.RoleRulingsViewer:   "Reads the rulings review on codex.keyforge.cards and changes nothing.",
-	client.RoleRulingsEditorTimingChart: "Approves and publishes the edits of the Comprehensive Timing Chart " +
+	client.RoleCodexJudge: "Drafts rulings and approves them on codex.keyforge.cards.",
+	client.RoleCodexEditor: "Edits the wording of rulings and publishes them after the judge approvals " +
 		"on codex.keyforge.cards.",
-	client.RoleRulingsAgentic: "Sees the agentic proposals on codex.keyforge.cards and moves them " +
+	client.RoleCodexProposer: "Proposes new rulings and changes on codex.keyforge.cards, with no approval.",
+	client.RoleCodexViewer:   "Reads the rulings on codex.keyforge.cards and changes nothing.",
+	client.RoleCodexEditorTimingChart: "Approves and publishes the edits of the Comprehensive Timing Chart " +
+		"on codex.keyforge.cards.",
+	client.RoleCodexAgentic: "Sees the agentic proposals on codex.keyforge.cards and moves them " +
 		"to the reviewers or discards them.",
 }
 

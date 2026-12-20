@@ -19,6 +19,10 @@ const ServiceDiscordPath = "/api/service/discord/"
 // the users with a role, before the role.
 const ServiceDiscordRolePath = "/api/service/discord-role/"
 
+// ServiceRolePath is the service API path of the users of a role, before
+// the role.
+const ServiceRolePath = "/api/service/role/"
+
 // ServiceUser is a user as the service API gives it.
 type ServiceUser struct {
 	ID       string   `json:"id"`
@@ -72,29 +76,42 @@ func (c *Client) DiscordUser(ctx context.Context, secret, discordID string) (Ser
 // DiscordAccounts returns the Discord account IDs of the users with a role.
 // secret is the service secret of the login service.
 func (c *Client) DiscordAccounts(ctx context.Context, secret, role string) ([]string, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
-		c.loginURL+ServiceDiscordRolePath+url.PathEscape(role), nil)
+	var ids []string
+
+	return ids, c.serviceGet(ctx, secret, ServiceDiscordRolePath+url.PathEscape(role), &ids)
+}
+
+// RoleUsers returns the users with a role: their ID, name and user name,
+// sorted by user name. secret is the service secret of the login service.
+func (c *Client) RoleUsers(ctx context.Context, secret, role string) ([]ServiceUser, error) {
+	var users []ServiceUser
+
+	return users, c.serviceGet(ctx, secret, ServiceRolePath+url.PathEscape(role), &users)
+}
+
+// serviceGet reads one answer of the service API into out.
+func (c *Client) serviceGet(ctx context.Context, secret, path string, out any) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.loginURL+path, nil)
 	if err != nil {
-		return nil, fmt.Errorf("make the request: %w", err)
+		return fmt.Errorf("make the request: %w", err)
 	}
 
 	req.Header.Set("Authorization", "Bearer "+secret)
 
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("ask the login service: %w", err)
+		return fmt.Errorf("ask the login service: %w", err)
 	}
 
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("ask the login service: status %d", resp.StatusCode)
+		return fmt.Errorf("ask the login service: status %d", resp.StatusCode)
 	}
 
-	var ids []string
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&ids); err != nil {
-		return nil, fmt.Errorf("read the login answer: %w", err)
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(out); err != nil {
+		return fmt.Errorf("read the login answer: %w", err)
 	}
 
-	return ids, nil
+	return nil
 }

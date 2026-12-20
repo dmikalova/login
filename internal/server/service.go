@@ -17,10 +17,30 @@ import (
 //
 //	GET /api/service/discord/{id}         the user of a Discord account: ID, name, roles
 //	GET /api/service/discord-role/{role}  the Discord account IDs of the users with a role
+//	GET /api/service/role/{role}          the users with a role: ID, name, user name
 func (s *Server) serviceRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+client.ServiceDiscordPath+"{id}", s.serviceAuth(s.serviceDiscord))
 	mux.HandleFunc("GET "+client.ServiceDiscordRolePath+"{role}",
 		s.serviceAuth(s.serviceDiscordRole))
+	mux.HandleFunc("GET "+client.ServiceRolePath+"{role}", s.serviceAuth(s.serviceRole))
+}
+
+// serviceRole lists the users with a role, without their other roles.
+func (s *Server) serviceRole(w http.ResponseWriter, r *http.Request) {
+	users, err := s.svc.Store.UsersWithRole(r.Context(), r.PathValue("role"))
+	if err != nil {
+		s.o.Log.Error("list the users of a role", "error", err)
+		http.Error(w, "the users could not be read", http.StatusInternalServerError)
+
+		return
+	}
+
+	out := make([]client.ServiceUser, 0, len(users))
+	for _, u := range users {
+		out = append(out, client.ServiceUser{ID: u.ID, Name: u.Name, Username: u.Username})
+	}
+
+	writeJSON(w, http.StatusOK, out)
 }
 
 // serviceDiscordRole lists the Discord accounts of the users with a role.

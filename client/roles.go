@@ -8,29 +8,59 @@ import (
 // The site roles. An admin gives them to a user on the admin hub. A role
 // gives rights on a site, not on the login service.
 const (
-	// RoleRulingsJudge drafts rulings and approves them on
+	// RoleCodexJudge drafts rulings and approves them on
 	// codex.keyforge.cards.
-	RoleRulingsJudge = "rulings-judge"
-	// RoleRulingsEditor edits the wording of rulings and gives the editor
-	// approval on codex.keyforge.cards.
-	RoleRulingsEditor = "rulings-editor"
-	// RoleRulingsProposer proposes new rulings and changes on
-	// codex.keyforge.cards. without an approval.
-	RoleRulingsProposer = "rulings-proposer"
-	// RoleRulingsViewer reads the rulings review on codex.keyforge.cards.
-	RoleRulingsViewer = "rulings-viewer"
-	// RoleRulingsEditorTimingChart edits and publishes the Comprehensive
+	RoleCodexJudge = "codex-judge"
+	// RoleCodexEditor edits the wording of rulings and publishes them on
+	// codex.keyforge.cards.
+	RoleCodexEditor = "codex-editor"
+	// RoleCodexProposer proposes new rulings and changes on
+	// codex.keyforge.cards, without an approval.
+	RoleCodexProposer = "codex-proposer"
+	// RoleCodexViewer reads the rulings on codex.keyforge.cards.
+	RoleCodexViewer = "codex-viewer"
+	// RoleCodexEditorTimingChart edits and publishes the Comprehensive
 	// Timing Chart on codex.keyforge.cards.
-	RoleRulingsEditorTimingChart = "rulings-editor-timing-chart"
-	// RoleRulingsAgentic sees the agentic proposals on codex.keyforge.cards:
+	RoleCodexEditorTimingChart = "codex-editor-timing-chart"
+	// RoleCodexAgentic sees the agentic proposals on codex.keyforge.cards:
 	// the proposals that an agent wrote, before they go to the reviewers.
-	RoleRulingsAgentic = "rulings-agentic"
+	RoleCodexAgentic = "codex-agentic"
 )
 
 // Roles lists every site role, in the order of the admin hub.
 var Roles = []string{
-	RoleRulingsJudge, RoleRulingsEditor, RoleRulingsProposer, RoleRulingsViewer,
-	RoleRulingsEditorTimingChart, RoleRulingsAgentic,
+	RoleCodexJudge, RoleCodexEditor, RoleCodexProposer, RoleCodexViewer,
+	RoleCodexEditorTimingChart, RoleCodexAgentic,
+}
+
+// LegacyRoles maps the old names of the Codex roles to the new ones. The
+// login service renames the stored roles at start, and a token from before
+// the rename reads with the new names.
+var LegacyRoles = map[string]string{
+	"rulings-judge":               RoleCodexJudge,
+	"rulings-editor":              RoleCodexEditor,
+	"rulings-proposer":            RoleCodexProposer,
+	"rulings-viewer":              RoleCodexViewer,
+	"rulings-editor-timing-chart": RoleCodexEditorTimingChart,
+	"rulings-agentic":             RoleCodexAgentic,
+}
+
+// currentRoles gives each role its current name.
+func currentRoles(roles []string) []string {
+	if roles == nil {
+		return nil
+	}
+
+	out := make([]string, len(roles))
+	for i, r := range roles {
+		if n, ok := LegacyRoles[r]; ok {
+			r = n
+		}
+
+		out[i] = r
+	}
+
+	return out
 }
 
 // KnownRole reports whether a role is in Roles.

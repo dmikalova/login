@@ -23,7 +23,7 @@ func TestServiceDiscord(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := h.store.SetRoles(ctx, u.ID, []string{client.RoleRulingsJudge}); err != nil {
+	if err := h.store.SetRoles(ctx, u.ID, []string{client.RoleCodexJudge}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -64,7 +64,7 @@ func TestServiceDiscord(t *testing.T) {
 
 	var got client.ServiceUser
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || w.Code != http.StatusOK ||
-		got.ID != u.ID || got.Username != "judge" || !got.HasRole(client.RoleRulingsJudge) ||
+		got.ID != u.ID || got.Username != "judge" || !got.HasRole(client.RoleCodexJudge) ||
 		got.Admin || w.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("user %d %+v, %v", w.Code, got, err)
 	}
@@ -108,10 +108,10 @@ func TestClientDiscordAccounts(t *testing.T) {
 		subject, provider string
 		roles             []string
 	}{
-		{"d-2", store.ProviderDiscord, []string{client.RoleRulingsJudge}},
-		{"d-1", store.ProviderDiscord, []string{client.RoleRulingsJudge, client.RoleRulingsEditor}},
+		{"d-2", store.ProviderDiscord, []string{client.RoleCodexJudge}},
+		{"d-1", store.ProviderDiscord, []string{client.RoleCodexJudge, client.RoleCodexEditor}},
 		{"d-3", store.ProviderDiscord, nil},
-		{"g-1", store.ProviderGoogle, []string{client.RoleRulingsJudge}},
+		{"g-1", store.ProviderGoogle, []string{client.RoleCodexJudge}},
 	} {
 		made, _, err := h.store.CreateUser(ctx, store.User{Name: u.subject},
 			store.Identity{Provider: u.provider, Subject: u.subject})
@@ -129,7 +129,7 @@ func TestClientDiscordAccounts(t *testing.T) {
 
 	c := client.New(client.Config{LoginURL: srv.URL, Keys: client.StaticKeys{}})
 
-	ids, err := c.DiscordAccounts(ctx, "s3cret", client.RoleRulingsJudge)
+	ids, err := c.DiscordAccounts(ctx, "s3cret", client.RoleCodexJudge)
 	if err != nil || !slices.Equal(ids, []string{"d-1", "d-2"}) {
 		t.Fatalf("judges %q, %v", ids, err)
 	}
@@ -138,7 +138,22 @@ func TestClientDiscordAccounts(t *testing.T) {
 		t.Errorf("no users %q, %v", ids, err)
 	}
 
-	if _, err := c.DiscordAccounts(ctx, "wrong", client.RoleRulingsJudge); err == nil {
+	if _, err := c.DiscordAccounts(ctx, "wrong", client.RoleCodexJudge); err == nil {
 		t.Error("a wrong secret worked")
+	}
+
+	users, err := c.RoleUsers(ctx, "s3cret", client.RoleCodexJudge)
+	if err != nil || len(users) != 3 {
+		t.Fatalf("role users %v, %v", users, err)
+	}
+
+	for _, u := range users {
+		if u.ID == "" || u.Name == "" || len(u.Roles) != 0 {
+			t.Errorf("role user %+v", u)
+		}
+	}
+
+	if _, err := c.RoleUsers(ctx, "wrong", client.RoleCodexJudge); err == nil {
+		t.Error("a wrong secret listed the users")
 	}
 }

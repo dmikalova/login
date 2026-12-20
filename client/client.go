@@ -182,7 +182,7 @@ func userOf(c *Claims) *User {
 		Name:      c.Name,
 		Username:  c.Username,
 		Avatar:    c.Avatar,
-		Roles:     c.Roles,
+		Roles:     currentRoles(c.Roles),
 		Admin:     c.Admin,
 		AuthTime:  time.Unix(c.AuthTime, 0),
 		Expires:   time.Unix(c.Expires, 0),

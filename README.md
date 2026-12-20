@@ -112,14 +112,14 @@ A site needs no database and no secret. It needs the `client` package.
    minutes. It sends a stale admin to sign in again, and sets
    `X-Robots-Tag: noindex`.
 
-   Protect the pages of a site role, such as the rulings review on learn,
+   Protect the pages of a site role, such as the rulings on Codex,
    with `RequireRole`. A user needs at least one of the roles:
 
    ```go
-   mux.Handle("/rulings/review/", auth.RequireRole(review, client.RoleRulingsJudge, client.RoleRulingsEditor))
+   mux.Handle("/review/", auth.RequireRole(review, client.RoleCodexJudge, client.RoleCodexEditor))
    ```
 
-   Use `u.HasRole(client.RoleRulingsJudge)` inside a page. A role change
+   Use `u.HasRole(client.RoleCodexJudge)` inside a page. A role change
    reaches the token at the next refresh, within 15 minutes.
 
 7. Show the deployed version in the status panel of the hub:

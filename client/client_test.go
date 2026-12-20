@@ -587,7 +587,7 @@ func TestRequireRole(t *testing.T) {
 	c, priv := testClient(t, &now)
 
 	judge := claims()
-	judge.Roles = []string{RoleRulingsJudge}
+	judge.Roles = []string{RoleCodexJudge}
 	judge.Expires = t0.Add(time.Hour).Unix()
 
 	judgeTok := sign(t, priv, "k1", judge)
@@ -595,7 +595,7 @@ func TestRequireRole(t *testing.T) {
 
 	h := c.Middleware(c.RequireRole(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusTeapot)
-	}), RoleRulingsJudge, RoleRulingsEditor))
+	}), RoleCodexJudge, RoleCodexEditor))
 
 	serve := func(tok string) *httptest.ResponseRecorder {
 		r := request(http.MethodGet, "https://learn.keyforge.cards/rulings/review", tok)
@@ -622,12 +622,12 @@ func TestRequireRole(t *testing.T) {
 
 func TestHasRole(t *testing.T) {
 	var none *User
-	if none.HasRole(RoleRulingsJudge) {
+	if none.HasRole(RoleCodexJudge) {
 		t.Error("a nil user has a role")
 	}
 
-	u := &User{Roles: []string{RoleRulingsEditor}}
-	if !u.HasRole(RoleRulingsJudge, RoleRulingsEditor) || u.HasRole(RoleRulingsJudge) {
+	u := &User{Roles: []string{RoleCodexEditor}}
+	if !u.HasRole(RoleCodexJudge, RoleCodexEditor) || u.HasRole(RoleCodexJudge) {
 		t.Errorf("HasRole is wrong for %v", u.Roles)
 	}
 
@@ -639,5 +639,20 @@ func TestHasRole(t *testing.T) {
 
 	if KnownRole("admin") {
 		t.Error("admin is a known role")
+	}
+}
+
+func TestLegacyRoles(t *testing.T) {
+	u := userOf(&Claims{Roles: []string{"rulings-judge", RoleCodexEditor, "other"}})
+
+	if !u.HasRole(RoleCodexJudge) || !u.HasRole(RoleCodexEditor) || !u.HasRole("other") ||
+		u.HasRole("rulings-judge") {
+		t.Errorf("roles %v", u.Roles)
+	}
+
+	for old, current := range LegacyRoles {
+		if !KnownRole(current) || KnownRole(old) {
+			t.Errorf("legacy %s -> %s", old, current)
+		}
 	}
 }

@@ -25,7 +25,7 @@ func TestAdminRoles(t *testing.T) {
 	bob.signIn("https://keyforge.cards/")
 	id := bob.subject()
 
-	form := url.Values{"role": {client.RoleRulingsJudge, "admin", client.RoleRulingsJudge}}
+	form := url.Values{"role": {client.RoleCodexJudge, "admin", client.RoleCodexJudge}}
 
 	w := adminRequest(admin, "/users/"+id+"/roles", http.MethodPost, form)
 	if w.Code != http.StatusSeeOther {
@@ -33,20 +33,20 @@ func TestAdminRoles(t *testing.T) {
 	}
 
 	u, err := h.store.User(context.Background(), id)
-	if err != nil || !slices.Equal(u.Roles, []string{client.RoleRulingsJudge}) {
+	if err != nil || !slices.Equal(u.Roles, []string{client.RoleCodexJudge}) {
 		t.Fatalf("roles = %v, %v", u.Roles, err)
 	}
 
 	bob.signIn("https://keyforge.cards/")
 
 	c, err := h.srv.verifier.Verify(context.Background(), bob.cookies[client.CookieName])
-	if err != nil || !slices.Equal(c.Roles, []string{client.RoleRulingsJudge}) {
+	if err != nil || !slices.Equal(c.Roles, []string{client.RoleCodexJudge}) {
 		t.Fatalf("token roles = %v, %v", c, err)
 	}
 
 	// /api/me gives the roles, so the sites can show the links of a role.
 	w = bob.do(http.MethodGet, base+"/api/me", nil, siteFetch)
-	if !bytes.Contains(w.Body.Bytes(), []byte(`"roles":["`+client.RoleRulingsJudge+`"]`)) {
+	if !bytes.Contains(w.Body.Bytes(), []byte(`"roles":["`+client.RoleCodexJudge+`"]`)) {
 		t.Fatalf("api me has no roles: %s", w.Body)
 	}
 
@@ -91,7 +91,7 @@ func TestAdminRolesPage(t *testing.T) {
 	bob.signIn("https://keyforge.cards/")
 	id := bob.subject()
 
-	add := "/roles/" + client.RoleRulingsEditor + "/add"
+	add := "/roles/" + client.RoleCodexEditor + "/add"
 
 	if w := adminRequest(
 		admin,
@@ -104,7 +104,7 @@ func TestAdminRolesPage(t *testing.T) {
 
 	w := adminRequest(admin, "/roles", http.MethodGet, nil)
 	if w.Code != http.StatusOK || !bytes.Contains(w.Body.Bytes(), []byte(id)) ||
-		!bytes.Contains(w.Body.Bytes(), []byte(roleDescriptions[client.RoleRulingsJudge])) {
+		!bytes.Contains(w.Body.Bytes(), []byte(roleDescriptions[client.RoleCodexJudge])) {
 		t.Fatalf("roles page: %d", w.Code)
 	}
 
@@ -126,7 +126,7 @@ func TestAdminRolesPage(t *testing.T) {
 		t.Errorf("an unknown role: %d", w.Code)
 	}
 
-	remove := "/roles/" + client.RoleRulingsEditor + "/remove"
+	remove := "/roles/" + client.RoleCodexEditor + "/remove"
 	if w := adminRequest(
 		admin,
 		remove,

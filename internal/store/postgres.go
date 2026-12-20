@@ -11,6 +11,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/dmikalova/login/client"
 )
 
 // Postgres is the Store in the login schema of Postgres.
@@ -49,7 +51,31 @@ func Open(ctx context.Context, databaseURL string) (*Postgres, error) {
 		return nil, fmt.Errorf("ping the database: %w", err)
 	}
 
-	return &Postgres{pool: pool}, nil
+	p := &Postgres{pool: pool}
+	if err := p.renameRoles(ctx); err != nil {
+		pool.Close()
+
+		return nil, err
+	}
+
+	return p, nil
+}
+
+// renameRoles gives the stored roles their current names (ADR 0005). It
+// changes no row that has no old name, so it is safe at each start.
+func (p *Postgres) renameRoles(ctx context.Context) error {
+	for old, current := range client.LegacyRoles {
+		if _, err := p.pool.Exec(ctx,
+			`UPDATE login.users
+			SET roles = ARRAY(SELECT DISTINCT unnest(array_replace(roles, $1, $2)) ORDER BY 1)
+			WHERE $1 = ANY(roles)`,
+			old, current,
+		); err != nil {
+			return fmt.Errorf("rename the role %s: %w", old, err)
+		}
+	}
+
+	return nil
 }
 
 // Close releases the pool.

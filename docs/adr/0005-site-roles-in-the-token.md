@@ -15,8 +15,9 @@ site had no way to give a user rights on that site.
 stores them on the user and puts them in the access token. A site checks
 them offline with the client package.**
 
-- The roles are fixed in `client.Roles`: `rulings-judge` and
-  `rulings-editor`. Add a role there, with its description in
+- The roles are fixed in `client.Roles`. The first ones were
+  `rulings-judge` and `rulings-editor`. On 2026-12-20 the rulings roles
+  became the `codex-*` roles: see the rename section. Add a role there, with its description in
   `roleDescriptions`. A role is site wide: every keyforge.cards site can
   check it.
 - The Roles page of the admin hub lists each role and its users. An admin
@@ -41,3 +42,16 @@ them offline with the client package.**
 - A removed role keeps working until the token expires: at most 15 minutes.
 - A new role needs a release of the client package, and a site update to
   use it.
+
+## Rename to codex-* (2026-12-20)
+
+The rulings manager became Codex, so the `rulings-*` roles became
+`codex-*` roles, such as `codex-judge`.
+
+- `client.LegacyRoles` maps each old name to its new name.
+- At start the login service renames the old names in `login.users.roles`.
+  The statement is idempotent, so each start runs it.
+- A token from before the rename reads with the new names, so no user
+  loses a role while the old tokens expire.
+- Remove `LegacyRoles` and the rename at start when no stored role and no
+  site uses an old name.
