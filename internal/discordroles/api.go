@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 )
 
 // DefaultBaseURL is the Discord REST API.
@@ -102,18 +103,42 @@ func (a *API) MemberRoles(ctx context.Context, guildID, userID string) ([]string
 	return m.Roles, true, nil
 }
 
+// maxRetryWait is the longest rate limit wait that a request waits out
+// before it tries once more. A longer wait fails at once.
+const maxRetryWait = 2 * time.Second
+
 // get decodes the answer of a GET into out. For an error answer it also
-// returns the Discord error code.
+// returns the Discord error code. After a short rate limit it tries once
+// more.
 func (a *API) get(ctx context.Context, path string, out any) (int, error) {
+	code, wait, err := a.getOnce(ctx, path, out)
+	if wait <= 0 || wait > maxRetryWait {
+		return code, err
+	}
+
+	select {
+	case <-ctx.Done():
+		return code, err
+	case <-time.After(wait):
+	}
+
+	code, _, err = a.getOnce(ctx, path, out)
+
+	return code, err
+}
+
+// getOnce sends one GET. For a rate limit it also returns the wait that
+// Discord asks for.
+func (a *API) getOnce(ctx context.Context, path string, out any) (int, time.Duration, error) {
 	if !a.On() {
-		return 0, ErrNoBot
+		return 0, 0, ErrNoBot
 	}
 
 	base := cmp.Or(a.BaseURL, DefaultBaseURL)
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+path, nil)
 	if err != nil {
-		return 0, fmt.Errorf("make the Discord request: %w", err)
+		return 0, 0, fmt.Errorf("make the Discord request: %w", err)
 	}
 
 	req.Header.Set("Authorization", "Bot "+a.Token)
@@ -126,26 +151,65 @@ func (a *API) get(ctx context.Context, path string, out any) (int, error) {
 
 	resp, err := hc.Do(req)
 	if err != nil {
-		return 0, fmt.Errorf("ask Discord: %w", err)
+		return 0, 0, fmt.Errorf("ask Discord: %w", err)
 	}
 
 	defer func() { _ = resp.Body.Close() }()
 
-	body := io.LimitReader(resp.Body, 1<<20)
-
 	if resp.StatusCode != http.StatusOK {
-		var e struct {
-			Code int `json:"code"`
-		}
-
-		_ = json.NewDecoder(body).Decode(&e)
-
-		return e.Code, fmt.Errorf("ask Discord: status %d, code %d", resp.StatusCode, e.Code)
+		return answerError(resp)
 	}
 
-	if err := json.NewDecoder(body).Decode(out); err != nil {
-		return 0, fmt.Errorf("read the Discord answer: %w", err)
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(out); err != nil {
+		return 0, 0, fmt.Errorf("read the Discord answer: %w", err)
 	}
 
-	return 0, nil
+	return 0, 0, nil
+}
+
+// answerError reads an error answer of Discord: its error code, and for a
+// rate limit the wait and the scope. A rate limit of Cloudflare, which
+// blocks an address, has no JSON body, so the error keeps the start of the
+// body.
+func answerError(resp *http.Response) (int, time.Duration, error) {
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
+
+	var e struct {
+		Code       int     `json:"code"`
+		Message    string  `json:"message"`
+		RetryAfter float64 `json:"retry_after"`
+		Global     bool    `json:"global"`
+	}
+
+	jsonBody := json.Unmarshal(raw, &e) == nil
+
+	err := fmt.Errorf("ask Discord: status %d, code %d", resp.StatusCode, e.Code)
+	if resp.StatusCode != http.StatusTooManyRequests {
+		return e.Code, 0, err
+	}
+
+	if !jsonBody {
+		return e.Code, 0, fmt.Errorf(
+			"%w: not a Discord answer, Cloudflare may block the address: %q",
+			err,
+			snippet(raw),
+		)
+	}
+
+	wait := time.Duration(e.RetryAfter * float64(time.Second))
+
+	return e.Code, wait, fmt.Errorf("%w: %s, retry after %s, global %t, scope %q",
+		err, e.Message, wait, e.Global, resp.Header.Get("X-RateLimit-Scope"))
+}
+
+// snippet is the start of a body on one line.
+func snippet(b []byte) string {
+	const most = 200
+
+	s := strings.Join(strings.Fields(string(b)), " ")
+	if len(s) > most {
+		s = s[:most]
+	}
+
+	return s
 }
