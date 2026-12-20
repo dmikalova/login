@@ -1,6 +1,7 @@
 package web
 
 import (
+	"github.com/dmikalova/mklv-ui/layout"
 	"strconv"
 	"time"
 )
@@ -8,16 +9,7 @@ import (
 // AdminPage is the admin hub at admin.keyforge.cards.
 templ AdminPage(v AdminView) {
 	@page("Admin", v.Me) {
-		<nav class="panel admin-nav" aria-label="Admin">
-			@adminLink(v, "", "Overview")
-			@adminInboxLink(v)
-			@adminLink(v, "traffic", "Traffic")
-			@adminLink(v, "users", "Users")
-			@adminLink(v, "roles", "Roles")
-			@adminLink(v, "audit", "Audit log")
-			@adminLink(v, "previews", "Previews")
-			@adminLink(v, "themes", "Themes")
-		</nav>
+		@layout.Tabs(adminTabs(v))
 		if v.Notice != "" {
 			<p class="notice panel" role="status">{ v.Notice }</p>
 		}
@@ -46,14 +38,6 @@ templ AdminPage(v AdminView) {
 			default:
 				@adminOverview(v)
 		}
-	}
-}
-
-templ adminLink(v AdminView, section, label string) {
-	if v.Section == section {
-		<a href={ templ.SafeURL(v.Base + "/" + section) } aria-current="page">{ label }</a>
-	} else {
-		<a href={ templ.SafeURL(v.Base + "/" + section) }>{ label }</a>
 	}
 }
 
@@ -418,16 +402,6 @@ templ adminThemes() {
 			</section>
 		}
 	</div>
-}
-
-// adminInboxLink is the menu link of the inbox, with the number of open
-// items.
-templ adminInboxLink(v AdminView) {
-	if v.Section == "inbox" {
-		<a href={ templ.SafeURL(v.Base + "/inbox") } aria-current="page">Inbox <span class="count">{ strconv.Itoa(v.InboxOpen) }</span></a>
-	} else {
-		<a href={ templ.SafeURL(v.Base + "/inbox") }>Inbox <span class="count">{ strconv.Itoa(v.InboxOpen) }</span></a>
-	}
 }
 
 // adminInbox lists the feedback of the sites, the support email and the

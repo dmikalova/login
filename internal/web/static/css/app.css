@@ -337,15 +337,8 @@ form.email {
 
 /* Admin */
 
-/* The admin sections are tabs: pills in the theme roles, and the current
-   one is filled. The same look serves the filters of a section. */
-.admin-nav {
-  flex-direction: row;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-
-.admin-nav a,
+/* The filters of a section are pills in the theme roles, and the current
+   one is filled. */
 .filters a {
   display: inline-flex;
   align-items: center;
@@ -360,12 +353,10 @@ form.email {
   text-decoration: none;
 }
 
-.admin-nav a:hover,
 .filters a:hover {
   border-color: var(--primary);
 }
 
-.admin-nav a[aria-current],
 .filters a[aria-current] {
   border-color: var(--primary);
   background: var(--primary-container);
@@ -503,11 +494,6 @@ th.num {
   height: 0.6rem;
   border-radius: 999px;
   background: var(--primary);
-}
-
-.admin-nav .count {
-  font-size: 0.8em;
-  opacity: 0.7;
 }
 
 .filters {

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dmikalova/mklv-ui/layout"
 	"github.com/dmikalova/mklv-ui/theme"
 
 	"github.com/dmikalova/login/internal/queryerrors"
@@ -306,4 +307,27 @@ func (f Field) IsLink() bool {
 	u, err := url.Parse(f.Value)
 
 	return err == nil && u.Scheme == "https" && u.Host != "" && !strings.ContainsAny(f.Value, " \n")
+}
+
+// adminTabs is the tab bar of the admin sections. The inbox tab counts the
+// open items.
+func adminTabs(v AdminView) layout.TabBar {
+	b := layout.TabBar{Label: "Admin"}
+
+	for _, t := range []struct{ section, label string }{
+		{"", "Overview"},
+		{"inbox", "Inbox (" + strconv.Itoa(v.InboxOpen) + ")"},
+		{"traffic", "Traffic"},
+		{"users", "Users"},
+		{"roles", "Roles"},
+		{"audit", "Audit log"},
+		{"previews", "Previews"},
+		{"themes", "Themes"},
+	} {
+		b.Tabs = append(b.Tabs, layout.Tab{
+			Href: v.Base + "/" + t.section, Label: t.label, Current: v.Section == t.section,
+		})
+	}
+
+	return b
 }
