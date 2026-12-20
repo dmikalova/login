@@ -558,3 +558,23 @@ table.fields td {
 .discord-guild h3 {
   margin: 0;
 }
+
+/* A table of members or links: the action column is narrow. */
+.members th {
+  padding-left: 0;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.members .id-action {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.members .id-action form {
+  margin: 0;
+}
+
+.inline > .mk-float {
+  flex: 1 1 16rem;
+}

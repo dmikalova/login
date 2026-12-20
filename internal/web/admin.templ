@@ -1,6 +1,7 @@
 package web
 
 import (
+	"github.com/dmikalova/mklv-ui/icons"
 	"github.com/dmikalova/mklv-ui/layout"
 	"strconv"
 	"strings"
@@ -293,26 +294,44 @@ templ adminRoles(v AdminView) {
 			if len(g.Members) == 0 {
 				<p class="muted">No user has this role.</p>
 			}
-			<ul class="identities">
-				for _, m := range g.Members {
-					<li>
-						<span>
-							<strong>{ m.Name }</strong>
-							if m.Username != "" {
-								{ " @" + m.Username }
-							}
-							{ " " }<code>{ m.ID }</code>
-						</span>
-						<form method="post" action={ templ.SafeURL(v.Base + "/roles/" + g.Name + "/remove") }>
-							<input type="hidden" name="user_id" value={ m.ID }/>
-							<button type="submit" class="danger">Remove</button>
-						</form>
-					</li>
-				}
-			</ul>
+			if len(g.Members) > 0 {
+				<table class="identities members">
+					<thead>
+						<tr>
+							<th scope="col">Name</th>
+							<th scope="col">User name</th>
+							<th scope="col">ID</th>
+							<th scope="col"><span class="sr">Action</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, m := range g.Members {
+							<tr>
+								<td><strong>{ m.Name }</strong></td>
+								<td>
+									if m.Username != "" {
+										{ "@" + m.Username }
+									}
+								</td>
+								<td><code>{ m.ID }</code></td>
+								<td class="id-action">
+									<form method="post" action={ templ.SafeURL(v.Base + "/roles/" + g.Name + "/remove") }>
+										<input type="hidden" name="user_id" value={ m.ID }/>
+										<button type="submit" class="mk-icon-btn mk-small" aria-label={ "Remove " + m.Name + " from " + g.Name } title={ "Remove " + m.Name + " from " + g.Name }>
+											@icons.Trash()
+										</button>
+									</form>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
 			<form method="post" action={ templ.SafeURL(v.Base + "/roles/" + g.Name + "/add") } class="inline">
-				<label for={ "add-" + g.Name } class="sr">User ID, email or user name</label>
-				<input id={ "add-" + g.Name } name="user" placeholder="User ID, email or user name" maxlength="254" required autocomplete="off"/>
+				<div class="mk-float">
+					<input id={ "add-" + g.Name } name="user" placeholder=" " maxlength="254" required autocomplete="off"/>
+					<label for={ "add-" + g.Name }>User ID, email or user name</label>
+				</div>
 				<button type="submit">Add</button>
 			</form>
 		</section>
@@ -355,18 +374,37 @@ templ adminDiscordSync(v AdminView) {
 				if len(g.Links) == 0 {
 					<p class="muted">No links. This server gives no roles.</p>
 				}
-				<ul class="identities">
-					for _, l := range g.Links {
-						<li>
-							<span><strong>{ "@" + l.DiscordRoleName }</strong>{ " gives " }<code>{ l.Role }</code></span>
-							<form method="post" action={ templ.SafeURL(v.Base + "/discord/" + g.ID + "/links/delete") }>
-								<input type="hidden" name="discord_role_id" value={ l.DiscordRoleID }/>
-								<input type="hidden" name="role" value={ l.Role }/>
-								<button type="submit" class="danger">Remove</button>
-							</form>
-						</li>
-					}
-				</ul>
+				if len(g.Links) > 0 {
+					<table class="identities members">
+						<thead>
+							<tr>
+								<th scope="col">Discord role</th>
+								<th scope="col">Site role</th>
+								<th scope="col"><span class="sr">Action</span></th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, l := range g.Links {
+								<tr>
+									<td><strong>{ "@" + l.DiscordRoleName }</strong></td>
+									<td><code>{ l.Role }</code></td>
+									<td class="id-action">
+										<form method="post" action={ templ.SafeURL(v.Base + "/discord/" + g.ID + "/links/delete") }>
+											<input type="hidden" name="discord_role_id" value={ l.DiscordRoleID }/>
+											<input type="hidden" name="role" value={ l.Role }/>
+											<button type="submit" class="mk-icon-btn mk-small" aria-label={ "Remove " + l.DiscordRoleName + " from " + l.Role } title={ "Remove " + l.DiscordRoleName + " from " + l.Role }>
+												@icons.Trash()
+											</button>
+										</form>
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				}
+				if v.Discord.On && v.Discord.Error == "" && len(g.Roles) == 0 {
+					<p class="muted">This server has no role to link. In Discord, open Server Settings → Roles, make a role, give it to the members, then reload this page.</p>
+				}
 				if len(g.Roles) > 0 {
 					<form method="post" action={ templ.SafeURL(v.Base + "/discord/" + g.ID + "/links") } class="inline">
 						<label>
