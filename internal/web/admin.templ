@@ -9,34 +9,35 @@ import (
 // AdminPage is the admin hub at admin.keyforge.cards.
 templ AdminPage(v AdminView) {
 	@page("Admin", v.Me) {
-		@layout.Tabs(adminTabs(v))
-		if v.Notice != "" {
-			<p class="notice panel" role="status">{ v.Notice }</p>
-		}
-		if v.Error != "" {
-			<p class="error panel" role="alert">{ v.Error }</p>
-		}
-		switch v.Section {
-			case "inbox":
-				if v.Item != nil {
-					@adminInboxItem(v, *v.Item)
-				} else {
-					@adminInbox(v)
-				}
-			case "traffic":
-				@adminTraffic(v)
-			case "users":
-				@adminUsers(v)
-			case "roles":
-				@adminRoles(v)
-			case "audit":
-				@adminAudit(v)
-			case "previews":
-				@adminPreviews(v)
-			case "themes":
-				@adminThemes()
-			default:
-				@adminOverview(v)
+		@layout.WithSideNav(adminNav(v)) {
+			if v.Notice != "" {
+				<p class="notice panel" role="status">{ v.Notice }</p>
+			}
+			if v.Error != "" {
+				<p class="error panel" role="alert">{ v.Error }</p>
+			}
+			switch v.Section {
+				case "inbox":
+					if v.Item != nil {
+						@adminInboxItem(v, *v.Item)
+					} else {
+						@adminInbox(v)
+					}
+				case "traffic":
+					@adminTraffic(v)
+				case "users":
+					@adminUsers(v)
+				case "roles":
+					@adminRoles(v)
+				case "audit":
+					@adminAudit(v)
+				case "previews":
+					@adminPreviews(v)
+				case "themes":
+					@adminThemes()
+				default:
+					@adminOverview(v)
+			}
 		}
 	}
 }

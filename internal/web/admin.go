@@ -309,14 +309,14 @@ func (f Field) IsLink() bool {
 	return err == nil && u.Scheme == "https" && u.Host != "" && !strings.ContainsAny(f.Value, " \n")
 }
 
-// adminTabs is the tab bar of the admin sections. The inbox tab counts the
-// open items.
-func adminTabs(v AdminView) layout.TabBar {
-	b := layout.TabBar{Label: "Admin"}
+// adminNav is the side navigation of the admin sections. The inbox link
+// counts the open items.
+func adminNav(v AdminView) layout.SideNav {
+	n := layout.SideNav{Label: "Admin"}
 
 	for _, t := range []struct{ section, label string }{
 		{"", "Overview"},
-		{"inbox", "Inbox (" + strconv.Itoa(v.InboxOpen) + ")"},
+		{"inbox", "Inbox"},
 		{"traffic", "Traffic"},
 		{"users", "Users"},
 		{"roles", "Roles"},
@@ -324,10 +324,15 @@ func adminTabs(v AdminView) layout.TabBar {
 		{"previews", "Previews"},
 		{"themes", "Themes"},
 	} {
-		b.Tabs = append(b.Tabs, layout.Tab{
+		l := layout.NavLink{
 			Href: v.Base + "/" + t.section, Label: t.label, Current: v.Section == t.section,
-		})
+		}
+		if t.section == "inbox" && v.InboxOpen > 0 {
+			l.Badge = strconv.Itoa(v.InboxOpen)
+		}
+
+		n.Links = append(n.Links, l)
 	}
 
-	return b
+	return n
 }

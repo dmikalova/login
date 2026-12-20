@@ -114,6 +114,26 @@ main.center:has(> .panel:only-child) {
   justify-content: center;
 }
 
+/* The admin pages: the side navigation left of the 720px column. */
+main.center:has(> .mk-sidenav-layout) {
+  max-width: calc(720px + 15.5rem + 32px);
+}
+
+main.center > .mk-sidenav-layout {
+  padding: 0;
+}
+
+main.center .mk-sidenav {
+  margin-top: 0;
+  padding: 0;
+}
+
+main.center .mk-sidenav-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
 main.center > .panel:only-child {
   width: 100%;
   max-width: 420px;
