@@ -9,20 +9,20 @@ import (
 // gives rights on a site, not on the login service.
 const (
 	// RoleRulingsJudge drafts rulings and approves them on
-	// learn.keyforge.cards.
+	// codex.keyforge.cards.
 	RoleRulingsJudge = "rulings-judge"
 	// RoleRulingsEditor edits the wording of rulings and gives the editor
-	// approval on learn.keyforge.cards.
+	// approval on codex.keyforge.cards.
 	RoleRulingsEditor = "rulings-editor"
 	// RoleRulingsProposer proposes new rulings and changes on
-	// learn.keyforge.cards, without an approval.
+	// codex.keyforge.cards. without an approval.
 	RoleRulingsProposer = "rulings-proposer"
-	// RoleRulingsViewer reads the rulings review on learn.keyforge.cards.
+	// RoleRulingsViewer reads the rulings review on codex.keyforge.cards.
 	RoleRulingsViewer = "rulings-viewer"
 	// RoleRulingsEditorTimingChart edits and publishes the Comprehensive
-	// Timing Chart on learn.keyforge.cards.
+	// Timing Chart on codex.keyforge.cards.
 	RoleRulingsEditorTimingChart = "rulings-editor-timing-chart"
-	// RoleRulingsAgentic sees the agentic proposals on learn.keyforge.cards:
+	// RoleRulingsAgentic sees the agentic proposals on codex.keyforge.cards:
 	// the proposals that an agent wrote, before they go to the reviewers.
 	RoleRulingsAgentic = "rulings-agentic"
 )

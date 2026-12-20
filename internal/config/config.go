@@ -43,6 +43,7 @@ var DefaultReturnHosts = []string{
 	"chains.keyforge.cards",
 	"bingo.keyforge.cards",
 	"learn.keyforge.cards",
+	"codex.keyforge.cards",
 	"login.keyforge.cards",
 	"admin.keyforge.cards",
 }
