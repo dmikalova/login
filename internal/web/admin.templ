@@ -341,7 +341,7 @@ templ adminRoles(v AdminView) {
 templ adminDiscordSync(v AdminView) {
 	<section class="panel" id="discord">
 		<h2>Discord role sync</h2>
-		<p class="muted">A link gives a site role to each member of a Discord server with a Discord role. The user must connect the Discord account on the account page. These roles add to the roles below: a link never takes a role away. A Discord role can give only these roles: { strings.Join(v.Discord.SiteRoles, ", ") }. The editor roles stay manual.</p>
+		<p class="muted">A link gives a site role to each member of a Discord server with a Discord role. The user must connect the Discord account on the account page. These roles add to the roles below: a link never takes a role away. A Discord role can give these roles: { strings.Join(v.Discord.SiteRoles, ", ") }.</p>
 		if !v.Discord.On {
 			<p class="error">The bot token is not set (DISCORD_BOT_TOKEN). The links give no roles.</p>
 		}

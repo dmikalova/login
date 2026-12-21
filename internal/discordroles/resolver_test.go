@@ -83,8 +83,8 @@ func setup(t *testing.T) (*Resolver, *fakeDiscord, *time.Time, string) {
 	for _, l := range []store.DiscordRoleLink{
 		{GuildID: "1", DiscordRoleID: "11", Role: "codex-viewer"},
 		{GuildID: "2", DiscordRoleID: "21", Role: "codex-judge"},
-		// A Discord role may not give an editor role.
-		{GuildID: "2", DiscordRoleID: "21", Role: "codex-editor"},
+		// A Discord role may give only a site role.
+		{GuildID: "2", DiscordRoleID: "21", Role: "admin"},
 		{GuildID: "3", DiscordRoleID: "31", Role: "codex-proposer"},
 	} {
 		if err := st.AddDiscordRoleLink(ctx, l); err != nil {

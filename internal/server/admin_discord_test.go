@@ -79,7 +79,7 @@ func TestAdminDiscordSync(t *testing.T) {
 		"/discord/500/links",
 		url.Values{
 			"discord_role_id": {"21"},
-			"role":            {client.RoleCodexEditor},
+			"role":            {"admin"},
 		},
 		http.StatusBadRequest,
 	)

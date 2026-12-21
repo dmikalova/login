@@ -19,9 +19,9 @@ var roleDescriptions = map[string]string{
 		"on codex.keyforge.cards.",
 	client.RoleCodexProposer: "Proposes new rulings and changes on codex.keyforge.cards, with no approval.",
 	client.RoleCodexViewer:   "Reads the rulings on codex.keyforge.cards and changes nothing.",
-	client.RoleCodexEditorTimingChart: "Approves and publishes the edits of the Comprehensive Timing Chart " +
+	client.RoleCodexEditorTiming: "Approves and publishes the edits of the Comprehensive Timing Chart " +
 		"on codex.keyforge.cards.",
-	client.RoleCodexAgentic: "Sees the agentic proposals on codex.keyforge.cards and moves them " +
+	client.RoleCodexJudgeAgentic: "Sees the agentic proposals on codex.keyforge.cards and moves them " +
 		"to the reviewers or discards them.",
 }
 

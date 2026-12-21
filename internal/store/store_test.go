@@ -871,7 +871,13 @@ func TestRenameRoles(t *testing.T) {
 	if err := p.SetRoles(
 		ctx,
 		u.ID,
-		[]string{"rulings-judge", "codex-judge", "rulings-agentic", "x"},
+		[]string{
+			"rulings-judge",
+			"codex-judge",
+			"rulings-agentic",
+			"codex-editor-timing-chart",
+			"x",
+		},
 	); err != nil {
 		t.Fatal(err)
 	}
@@ -884,8 +890,9 @@ func TestRenameRoles(t *testing.T) {
 
 	got, err := p.User(ctx, u.ID)
 	if want := []string{
-		"codex-agentic",
+		"codex-editor-timing",
 		"codex-judge",
+		"codex-judge-agentic",
 		"x",
 	}; err != nil ||
 		!slices.Equal(got.Roles, want) {

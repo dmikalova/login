@@ -73,6 +73,25 @@ func (p *Postgres) renameRoles(ctx context.Context) error {
 		); err != nil {
 			return fmt.Errorf("rename the role %s: %w", old, err)
 		}
+
+		// A link that has the new name too goes, so the rename keeps the
+		// key unique.
+		if _, err := p.pool.Exec(ctx,
+			`DELETE FROM login.discord_role_links o
+			WHERE o.role = $1 AND EXISTS (
+				SELECT 1 FROM login.discord_role_links n
+				WHERE n.guild_id = o.guild_id AND n.discord_role_id = o.discord_role_id
+					AND n.role = $2)`,
+			old, current,
+		); err != nil {
+			return fmt.Errorf("rename the role %s of the Discord links: %w", old, err)
+		}
+
+		if _, err := p.pool.Exec(ctx,
+			`UPDATE login.discord_role_links SET role = $2 WHERE role = $1`, old, current,
+		); err != nil {
+			return fmt.Errorf("rename the role %s of the Discord links: %w", old, err)
+		}
 	}
 
 	return nil

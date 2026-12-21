@@ -23,10 +23,12 @@ Discord roles of that user. These roles add to the manual roles.**
   and adds or removes a link. The forms take the servers and the roles
   from Discord, so an admin cannot type a wrong ID. Each action writes the
   audit log (`admin.discord_*`).
-- A Discord role can give only the roles in `client.DiscordRoles`: viewer,
-  proposer, agentic and judge. The editor roles publish, so they stay
-  manual. The service checks the list when an admin adds a link and again
-  when it reads the roles.
+- A Discord role can give only the roles in `client.DiscordRoles`. The
+  service checks the list when an admin adds a link and again when it
+  reads the roles. At first the list left out the editor roles, which
+  publish. On 2026-12-20 the user opened it to every site role: the admin
+  of a server already chooses who gets each Discord role, and a link is
+  set by a login admin.
 - The roles of a user are the union of the manual roles and the roles of
   every link that matches, in every enabled server. No server has a
   precedence: a link adds roles and never takes a role away. To take a

@@ -19,25 +19,26 @@ const (
 	RoleCodexProposer = "codex-proposer"
 	// RoleCodexViewer reads the rulings on codex.keyforge.cards.
 	RoleCodexViewer = "codex-viewer"
-	// RoleCodexEditorTimingChart edits and publishes the Comprehensive
-	// Timing Chart on codex.keyforge.cards.
-	RoleCodexEditorTimingChart = "codex-editor-timing-chart"
-	// RoleCodexAgentic sees the agentic proposals on codex.keyforge.cards:
-	// the proposals that an agent wrote, before they go to the reviewers.
-	RoleCodexAgentic = "codex-agentic"
+	// RoleCodexEditorTiming edits and publishes the Comprehensive Timing
+	// Chart on codex.keyforge.cards.
+	RoleCodexEditorTiming = "codex-editor-timing"
+	// RoleCodexJudgeAgentic sees the agentic proposals on
+	// codex.keyforge.cards: the proposals that an agent wrote, before they
+	// go to the reviewers.
+	RoleCodexJudgeAgentic = "codex-judge-agentic"
 )
 
-// Roles lists every site role, in the order of the admin hub.
+// Roles lists every site role, in the order of the admin hub: from the
+// fewest rights to the most.
 var Roles = []string{
-	RoleCodexJudge, RoleCodexEditor, RoleCodexProposer, RoleCodexViewer,
-	RoleCodexEditorTimingChart, RoleCodexAgentic,
+	RoleCodexViewer, RoleCodexProposer, RoleCodexJudge, RoleCodexJudgeAgentic,
+	RoleCodexEditor, RoleCodexEditorTiming,
 }
 
 // DiscordRoles lists the site roles that a Discord role may give (ADR
-// 0007). The editor roles publish, so only an admin gives them.
-var DiscordRoles = []string{
-	RoleCodexViewer, RoleCodexProposer, RoleCodexAgentic, RoleCodexJudge,
-}
+// 0007). Since 2026-12-20 every site role can come from Discord, so a
+// server admin can give the editor roles too.
+var DiscordRoles = Roles
 
 // LegacyRoles maps the old names of the Codex roles to the new ones. The
 // login service renames the stored roles at start, and a token from before
@@ -47,8 +48,10 @@ var LegacyRoles = map[string]string{
 	"rulings-editor":              RoleCodexEditor,
 	"rulings-proposer":            RoleCodexProposer,
 	"rulings-viewer":              RoleCodexViewer,
-	"rulings-editor-timing-chart": RoleCodexEditorTimingChart,
-	"rulings-agentic":             RoleCodexAgentic,
+	"rulings-editor-timing-chart": RoleCodexEditorTiming,
+	"rulings-agentic":             RoleCodexJudgeAgentic,
+	"codex-editor-timing-chart":   RoleCodexEditorTiming,
+	"codex-agentic":               RoleCodexJudgeAgentic,
 }
 
 // currentRoles gives each role its current name.
