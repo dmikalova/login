@@ -459,6 +459,8 @@ func (m *Memory) RotateRefresh(
 
 	if !r.used.IsZero() {
 		if now.Sub(r.used) <= grace {
+			m.refresh[string(newHash)] = memRefresh{session: s.ID}
+
 			return s, Raced, nil
 		}
 

@@ -101,7 +101,8 @@ const (
 	// Rotated: the token was good, and the new token replaces it.
 	Rotated Rotation = iota + 1
 	// Raced: the token was used a moment ago, inside the grace time, for
-	// example by two tabs at once. Nothing changes and no new token exists.
+	// example by two tabs at once. newHash is a second successor of the
+	// token, because the browser can have lost the answer of the first use.
 	Raced
 )
 
@@ -199,7 +200,8 @@ type Store interface {
 	Sessions(ctx context.Context, userID string) ([]Session, error)
 	// RotateRefresh uses a refresh token once. A good token is replaced
 	// by newHash and moves the session expiry to now+lifetime. A used
-	// token inside grace gives Raced. A used token after grace revokes the
+	// token inside grace also adds newHash and gives Raced. A used token
+	// after grace revokes the
 	// session and gives ErrReused. An unknown, expired or revoked token
 	// gives ErrNotFound.
 	RotateRefresh(

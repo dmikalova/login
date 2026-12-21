@@ -432,6 +432,31 @@ func TestRefreshCookies(t *testing.T) {
 	}
 }
 
+// TestRefreshLostAnswer checks a browser that lost the cookies of a
+// refresh: the old token again inside the grace time gets new cookies, and
+// the browser gets the mark that stops a redirect loop.
+func TestRefreshLostAnswer(t *testing.T) {
+	h := newHarness(t)
+	b := h.browser(t)
+	b.signIn("https://keyforge.cards/")
+
+	first := b.cookies[refreshCookie]
+	*h.now = t0.Add(20 * time.Minute)
+
+	b.get(base + "/refresh?return=https%3A%2F%2Fkeyforge.cards%2F")
+
+	b.cookies[refreshCookie] = first
+	delete(b.cookies, client.CookieName)
+	*h.now = t0.Add(20*time.Minute + 5*time.Second)
+
+	b.get(base + "/refresh?return=https%3A%2F%2Fkeyforge.cards%2F")
+
+	if b.cookies[client.CookieName] == "" || b.cookies[refreshCookie] == first ||
+		b.cookies[client.RefreshedCookie] != "1" {
+		t.Fatalf("cookies after a lost answer %v", b.cookies)
+	}
+}
+
 func TestRefreshFetchCORS(t *testing.T) {
 	h := newHarness(t)
 	b := h.browser(t)

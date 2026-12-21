@@ -643,23 +643,22 @@ func (p *Postgres) RotateRefresh(
 			return ErrNotFound
 		}
 
-		if used != nil {
-			if now.Sub(*used) <= grace {
-				rot = Raced
+		rot = Rotated
 
-				return nil
-			}
-
+		switch {
+		case used != nil && now.Sub(*used) > grace:
 			return ErrReused
-		}
-
-		if _, err := tx.Exec(
-			ctx,
-			`UPDATE login.refresh_tokens SET used_at = $2 WHERE token_hash = $1`,
-			oldHash,
-			now,
-		); err != nil {
-			return err
+		case used != nil:
+			rot = Raced
+		default:
+			if _, err := tx.Exec(
+				ctx,
+				`UPDATE login.refresh_tokens SET used_at = $2 WHERE token_hash = $1`,
+				oldHash,
+				now,
+			); err != nil {
+				return err
+			}
 		}
 
 		if _, err := tx.Exec(
@@ -676,7 +675,6 @@ func (p *Postgres) RotateRefresh(
 		_, err = tx.Exec(ctx,
 			`UPDATE login.sessions SET last_used_at = $2, expires_at = $3 WHERE id = $1`,
 			sid, s.LastUsedAt, s.ExpiresAt)
-		rot = Rotated
 
 		return err
 	})

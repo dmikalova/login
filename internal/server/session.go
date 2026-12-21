@@ -61,6 +61,20 @@ func (s *Server) setSession(w http.ResponseWriter, t auth.Tokens) {
 	s.setHint(w)
 }
 
+// setRefreshed marks a browser that came back from GET /refresh, so that a
+// site does not send it back at once (client.RefreshedCookie). A site that
+// still cannot read the access token shows the page signed out, not a
+// redirect loop.
+func (s *Server) setRefreshed(w http.ResponseWriter) {
+	setCookie(w, &http.Cookie{
+		Name:   client.RefreshedCookie,
+		Value:  "1",
+		Path:   "/",
+		Domain: s.o.CookieDomain,
+		MaxAge: int(client.RefreshedFor / time.Second),
+	})
+}
+
 func (s *Server) setHint(w http.ResponseWriter) {
 	// A script reads the hint, so it is not HttpOnly.
 	http.SetCookie(w, &http.Cookie{
@@ -230,14 +244,13 @@ func (s *Server) refreshRedirect(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case err == nil:
 		s.setSession(w, t)
-	case errors.Is(err, auth.ErrRaced):
-		// Another tab refreshed a moment ago and set the cookies.
 	case errors.Is(err, auth.ErrNoSession):
 		s.clearSession(w)
 	default:
 		s.log.Error("refresh a session", "error", err)
 	}
 
+	s.setRefreshed(w)
 	http.Redirect(w, r, ret, http.StatusSeeOther)
 }
 
@@ -255,8 +268,6 @@ func (s *Server) refreshFetch(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case err == nil:
 		s.setSession(w, t)
-		w.WriteHeader(http.StatusNoContent)
-	case errors.Is(err, auth.ErrRaced):
 		w.WriteHeader(http.StatusNoContent)
 	case errors.Is(err, auth.ErrNoSession):
 		s.clearSession(w)

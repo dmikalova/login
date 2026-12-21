@@ -196,7 +196,7 @@ func userOf(c *Claims) *User {
 func (c *Client) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		u, s := c.Authenticate(r)
-		if s == Expired && IsNavigation(r) {
+		if s == Expired && IsNavigation(r) && !justRefreshed(r) {
 			c.RedirectToRefresh(w, r)
 
 			return
@@ -205,6 +205,14 @@ func (c *Client) Middleware(next http.Handler) http.Handler {
 		ctx := context.WithValue(r.Context(), ctxKey{}, ctxValue{user: u, state: s})
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+// justRefreshed reports whether the browser came back from the refresh
+// endpoint a moment ago.
+func justRefreshed(r *http.Request) bool {
+	ck, err := r.Cookie(RefreshedCookie)
+
+	return err == nil && ck.Value != ""
 }
 
 // IsNavigation reports whether a request is a top-level page load: a GET or

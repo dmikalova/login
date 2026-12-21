@@ -214,7 +214,8 @@ func TestRefreshRotation(t *testing.T) {
 				t.Fatalf("rotate: %v %v %+v", rot, err, got)
 			}
 
-			// Two tabs at once: the second use inside the grace time changes nothing.
+			// Two tabs at once, or a lost answer: the second use inside the
+			// grace time gives a second successor.
 			if _, rot, err := s.RotateRefresh(
 				ctx,
 				hash("r1"),
@@ -225,6 +226,18 @@ func TestRefreshRotation(t *testing.T) {
 			); err != nil ||
 				rot != Raced {
 				t.Fatalf("race: %v %v", rot, err)
+			}
+
+			if _, rot, err := s.RotateRefresh(
+				ctx,
+				hash("r3"),
+				hash("r3b"),
+				now.Add(6*time.Second),
+				10*time.Second,
+				24*time.Hour,
+			); err != nil ||
+				rot != Rotated {
+				t.Fatalf("second successor: %v %v", rot, err)
 			}
 
 			// A reuse after the grace time revokes the session.

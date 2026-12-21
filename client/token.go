@@ -29,10 +29,16 @@ const (
 	DefaultAudience = "keyforge.cards"
 	// CookieName is the name of the access token cookie.
 	CookieName = "kf_session"
+	// RefreshedCookie marks a browser that came back from the refresh
+	// endpoint less than RefreshedFor ago. Middleware does not send it
+	// back, so a lost cookie cannot make a redirect loop.
+	RefreshedCookie = "kf_refreshed"
 	// JWKSPath is the path of the public keys on the login service.
 	JWKSPath = "/.well-known/jwks.json"
 	// StepUp is how recent a sign-in must be for an admin page.
 	StepUp = 15 * time.Minute
+	// RefreshedFor is how long RefreshedCookie lives.
+	RefreshedFor = 30 * time.Second
 	// Leeway is the clock skew that Verify accepts.
 	Leeway = 30 * time.Second
 	// maxToken bounds the size of a token that Verify reads.

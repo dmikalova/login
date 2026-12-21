@@ -283,9 +283,11 @@ func TestSessionsAndRefresh(t *testing.T) {
 		t.Fatalf("auth time %d", c.AuthTime)
 	}
 
-	// The same token at once (two tabs): no new tokens, no alarm.
-	if _, err := f.svc.Refresh(ctx, tok.Refresh); !errors.Is(err, ErrRaced) {
-		t.Fatalf("race: %v", err)
+	// The same token at once (two tabs, or a lost answer): new tokens, no
+	// alarm.
+	again, err := f.svc.Refresh(ctx, tok.Refresh)
+	if err != nil || again.Access == "" || again.Refresh == "" || again.Refresh == next.Refresh {
+		t.Fatalf("race: %+v %v", again, err)
 	}
 
 	// A reused refresh token later: the session is revoked and audited.

@@ -317,6 +317,17 @@ func TestMiddleware(t *testing.T) {
 		t.Fatalf("code %d, location %q", w.Code, loc)
 	}
 
+	// Back from refresh a moment ago: no second redirect, so a lost cookie
+	// cannot loop.
+	r.AddCookie(&http.Cookie{Name: RefreshedCookie, Value: "1"})
+
+	w = httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+
+	if w.Code == http.StatusSeeOther || got != nil || state != Expired {
+		t.Fatalf("just refreshed: code %d, user %+v, state %v", w.Code, got, state)
+	}
+
 	// An expired token on a POST stays anonymous and expired.
 	h.ServeHTTP(
 		httptest.NewRecorder(),

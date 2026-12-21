@@ -25,8 +25,9 @@ import (
 const (
 	AccessTTL       = 15 * time.Minute
 	SessionLifetime = 365 * 24 * time.Hour
-	// RefreshGrace is how long a used refresh token gives Raced instead of
-	// a reuse alarm, for two tabs that refresh at once.
+	// RefreshGrace is how long a used refresh token still gives new tokens
+	// instead of a reuse alarm, for two tabs that refresh at once or a
+	// browser that lost the answer of the first refresh.
 	RefreshGrace = 20 * time.Second
 	EmailTTL     = 15 * time.Minute
 	// The per-email limits of the email links.
@@ -47,8 +48,6 @@ var (
 	ErrEmailTaken = errors.New("this email belongs to another account")
 	// ErrBadEmail: the text is not an email address.
 	ErrBadEmail = errors.New("not an email address")
-	// ErrRaced: the refresh token was used a moment ago; no new tokens.
-	ErrRaced = errors.New("refresh already done")
 	// ErrNoSession: the refresh token or the session is not valid.
 	ErrNoSession = errors.New("no valid session")
 	// ErrUnknownCard: the card cannot be an avatar.
@@ -303,7 +302,6 @@ func (s *Service) Unlink(ctx context.Context, userID, identityID string) error {
 type Tokens struct {
 	Session store.Session
 	Access  string
-	// Refresh is empty after ErrRaced.
 	Refresh string
 }
 
@@ -364,7 +362,7 @@ func (s *Service) Refresh(ctx context.Context, refresh string) (Tokens, error) {
 	case err != nil:
 		return Tokens{}, err
 	case rot == store.Raced:
-		return Tokens{}, ErrRaced
+		s.log().Info("a refresh token was used again inside the grace time")
 	}
 
 	access, err := s.Access(ctx, sess)
