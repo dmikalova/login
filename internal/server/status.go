@@ -31,6 +31,7 @@ var DefaultSites = []Site{
 	{"chains", "https://chains.keyforge.cards"},
 	{"bingo", "https://bingo.keyforge.cards"},
 	{"learn", "https://learn.keyforge.cards"},
+	{"codex", "https://codex.keyforge.cards"},
 	{"login", "https://login.keyforge.cards"},
 }
 
