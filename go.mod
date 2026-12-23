@@ -15,8 +15,8 @@ require (
 	github.com/aws/smithy-go v1.29.0
 	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/dmikalova/keyforge-data v1.184.1
-	github.com/dmikalova/keyforge-ui v0.91.0
-	github.com/dmikalova/mklv-ui v0.81.0
+	github.com/dmikalova/keyforge-ui v0.100.1
+	github.com/dmikalova/mklv-ui v0.85.0
 	github.com/dmikalova/project-standards v1.51.0
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/jackc/pgx/v5 v5.13.0
