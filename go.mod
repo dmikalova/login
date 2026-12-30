@@ -15,8 +15,8 @@ require (
 	github.com/aws/smithy-go v1.29.0
 	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/dmikalova/keyforge-data v1.184.1
-	github.com/dmikalova/keyforge-ui v0.101.0
-	github.com/dmikalova/mklv-ui v0.90.0
+	github.com/dmikalova/keyforge-ui v0.102.0
+	github.com/dmikalova/mklv-ui v0.95.0
 	github.com/dmikalova/project-standards v1.51.0
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/jackc/pgx/v5 v5.13.0
@@ -48,7 +48,10 @@ require (
 	github.com/quasilyte/go-ruleguard/dsl v0.3.23 // indirect
 	github.com/quasilyte/go-ruleguard/rules v0.0.0-20250925135901-53ee6ef0c75c // indirect
 	github.com/quasilyte/uber-rules v0.0.0-20211221122301-454b255c313b // indirect
+	github.com/srwiley/oksvg v0.0.0-20221011165216-be6e8873101c // indirect
+	github.com/srwiley/rasterx v0.0.0-20220730225603-2ab79fcdd4ef // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
+	golang.org/x/image v0.48.0 // indirect
 	golang.org/x/mod v0.43.0 // indirect
 	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect

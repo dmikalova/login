@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/a-h/templ"
+	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/mklv-ui/layout"
 	"github.com/dmikalova/mklv-ui/ratelimit"
 	"github.com/dmikalova/mklv-ui/robots"
@@ -176,6 +177,12 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) loginRoutes() http.Handler {
 	mux := http.NewServeMux()
 	s.common(mux)
+
+	// The site joins the installed app of keyforge.cards, so the sign-in
+	// redirect stays in the app window. The route is public: no cookie.
+	if err := kfui.MountPWA(mux, kfui.Login); err != nil {
+		panic(err) // The registry holds the app.
+	}
 
 	mux.HandleFunc("GET /{$}", s.signInPage)
 	mux.HandleFunc("POST /start/{provider}", s.start)
