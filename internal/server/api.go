@@ -24,6 +24,7 @@ import (
 //	PATCH  /api/me                 {"name": "..."}
 //	PUT    /api/me/avatar          {"card": "<card id>"}
 //	PUT    /api/me/settings        {"key": "theme", "value": "dis"}; "" removes it
+//	                               keys: theme, mode, lang, decks.view, the intros
 //	DELETE /api/me                 {"confirm": "delete"}; needs a recent sign-in
 //	GET    /api/avatars?q=         card art search
 //	DELETE /api/identities/{id}    remove a sign-in method

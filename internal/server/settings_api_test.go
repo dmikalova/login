@@ -38,6 +38,8 @@ func TestSettingsAPI(t *testing.T) {
 		`{"key":"decks.intro","value":"seen"}`,
 		`{"key":"theme","value":"dis"}`,
 		`{"key":"mode","value":"dark"}`,
+		`{"key":"lang","value":"zh-Hans"}`,
+		`{"key":"decks.view","value":"no-rarity.together"}`,
 	} {
 		if w := b.putJSON(base+"/api/me/settings", body); w.Code != http.StatusOK {
 			t.Fatalf("%s: %d %s", body, w.Code, w.Body.String())
@@ -46,6 +48,7 @@ func TestSettingsAPI(t *testing.T) {
 
 	want := map[string]string{
 		"gallery.intro": "always", "decks.intro": "seen", "theme": "dis", "mode": "dark",
+		"lang": "zh-Hans", "decks.view": "no-rarity.together",
 	}
 	if got := settings(); !maps.Equal(got, want) {
 		t.Errorf("settings = %v, want %v", got, want)
@@ -60,7 +63,10 @@ func TestSettingsAPI(t *testing.T) {
 
 	if got := settings(); !maps.Equal(
 		got,
-		map[string]string{"gallery.intro": "always", "decks.intro": "seen", "mode": "dark"},
+		map[string]string{
+			"gallery.intro": "always", "decks.intro": "seen", "mode": "dark",
+			"lang": "zh-Hans", "decks.view": "no-rarity.together",
+		},
 	) {
 		t.Errorf("after remove = %v", got)
 	}
@@ -70,6 +76,8 @@ func TestSettingsAPI(t *testing.T) {
 		`{"key":"gallery.intro","value":"never"}`,
 		`{"key":"decks.intro","value":"never"}`,
 		`{"key":"theme","value":"Bad Theme"}`,
+		`{"key":"lang","value":"de; Path=/"}`,
+		`{"key":"decks.view","value":"No Spaces"}`,
 	} {
 		if w := b.putJSON(base+"/api/me/settings", body); w.Code != http.StatusBadRequest {
 			t.Errorf("%s: %d, want 400", body, w.Code)

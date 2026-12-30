@@ -26,6 +26,11 @@ var Settings = map[string]func(string) bool{
 	// "seen" after the first visit, or "always" to open it on every visit.
 	"gallery.intro": introValue,
 	"decks.intro":   introValue,
+	// The language of every site: a BCP 47 tag such as "de" or "zh-Hans".
+	"lang": regexp.MustCompile(`^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$`).MatchString,
+	// What the deck pages show: the tokens of the display menu, joined with
+	// dots, or "-" for none. The decks site checks the tokens.
+	"decks.view": regexp.MustCompile(`^[a-z.-]{1,200}$`).MatchString,
 }
 
 // introValue is the test of a first-visit dialog setting.
