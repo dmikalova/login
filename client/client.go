@@ -95,6 +95,10 @@ type User struct {
 	Admin    bool
 	// Roles are the site roles of the user. Use HasRole or RequireRole.
 	Roles []string
+	// Scope is the scope of a personal token, or "" for a browser session,
+	// which has all the rights of the user. Only RequireScope lets a user
+	// with a scope through.
+	Scope string
 	// AuthTime is the time of the last interactive sign-in.
 	AuthTime time.Time
 	// Expires is when the access token expires.
@@ -158,7 +162,8 @@ func WithUser(ctx context.Context, u *User) context.Context {
 // Authenticate reads the access token of a request: the session
 // cookie of the domain, or without the cookie an Authorization: Bearer
 // header. The
-// Amasser extension sends the header.
+// Amasser extension sends the header. An access token with a scope gives
+// Anonymous: only RequireScope accepts it.
 func (c *Client) Authenticate(r *http.Request) (*User, State) {
 	token, name := "", c.domain.SessionCookie()
 	if ck, err := r.Cookie(name); err == nil && ck.Name == name {
@@ -367,7 +372,7 @@ func (u *User) Fresh(now time.Time) bool {
 //
 //   - No user: a navigation goes to the sign-in page; another request gets
 //     401.
-//   - A user who is not an admin gets 403.
+//   - A user who is not an admin gets 403. So does a token with a scope.
 //   - An admin whose sign-in is older than StepUp: a navigation goes to sign
 //     in again; another request gets 401.
 //
@@ -382,7 +387,7 @@ func (c *Client) RequireAdmin(next http.Handler) http.Handler {
 		switch {
 		case u == nil:
 			c.RequireUser(next).ServeHTTP(w, r)
-		case !u.Admin:
+		case !u.Admin || u.Scope != "":
 			http.Error(w, "not an admin", http.StatusForbidden)
 		case !u.Fresh(c.now()):
 			if IsNavigation(r) {

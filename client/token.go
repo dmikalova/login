@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -15,7 +16,7 @@ import (
 // Ed25519 keys. Verify refuses every other algorithm, also "none".
 const Algorithm = "EdDSA"
 
-// Token type values of the JWS header.
+// Token type values of the JWS header. TypeScoped is the other one.
 const (
 	TypeAccess = "JWT"
 )
@@ -103,10 +104,30 @@ type Verifier struct {
 
 var enc = base64.RawURLEncoding
 
-// Verify checks the signature, the issuer, the audience and the times of a
-// token. It returns the claims and ErrExpired for a token that is valid but
-// expired. Every other failure is ErrInvalid or ErrNoKey.
+// Verify checks the signature, the issuer, the audience and the times of an
+// access token of a session. It returns the claims and ErrExpired for a token
+// that is valid but expired. Every other failure is ErrInvalid or ErrNoKey.
+// It refuses an access token with a scope: see VerifyScoped.
 func (v *Verifier) Verify(ctx context.Context, raw string) (*Claims, error) {
+	payload, err := v.open(ctx, raw, TypeAccess, "")
+	if err != nil {
+		return nil, err
+	}
+
+	var c Claims
+	if err := json.Unmarshal(payload, &c); err != nil {
+		return nil, ErrInvalid
+	}
+
+	if c.Issuer != v.Issuer || c.Audience != v.Audience || c.Subject == "" || c.Session == "" {
+		return &c, ErrInvalid
+	}
+
+	return &c, v.checkTimes(c.IssuedAt, c.Expires)
+}
+
+// open checks the type and the signature of a token and returns its payload.
+func (v *Verifier) open(ctx context.Context, raw string, types ...string) ([]byte, error) {
 	if raw == "" || len(raw) > maxToken {
 		return nil, ErrInvalid
 	}
@@ -121,7 +142,7 @@ func (v *Verifier) Verify(ctx context.Context, raw string) (*Claims, error) {
 		return nil, ErrInvalid
 	}
 
-	if h.Alg != Algorithm || h.Kid == "" || (h.Typ != "" && h.Typ != TypeAccess) {
+	if h.Alg != Algorithm || h.Kid == "" || !slices.Contains(types, h.Typ) {
 		return nil, ErrInvalid
 	}
 
@@ -139,30 +160,26 @@ func (v *Verifier) Verify(ctx context.Context, raw string) (*Claims, error) {
 		return nil, ErrInvalid
 	}
 
-	var c Claims
-	if err := decodePart(parts[1], &c); err != nil {
+	payload, err := enc.DecodeString(parts[1])
+	if err != nil {
 		return nil, ErrInvalid
 	}
 
-	return &c, v.checkClaims(&c)
+	return payload, nil
 }
 
-func (v *Verifier) checkClaims(c *Claims) error {
-	if c.Issuer != v.Issuer || c.Audience != v.Audience || c.Subject == "" || c.Session == "" {
-		return ErrInvalid
-	}
-
+func (v *Verifier) checkTimes(issued, expires int64) error {
 	now := time.Now
 	if v.Now != nil {
 		now = v.Now
 	}
 
 	t := now()
-	if c.IssuedAt == 0 || time.Unix(c.IssuedAt, 0).After(t.Add(Leeway)) {
+	if issued == 0 || time.Unix(issued, 0).After(t.Add(Leeway)) {
 		return ErrInvalid
 	}
 
-	if c.Expires == 0 || t.After(time.Unix(c.Expires, 0).Add(Leeway)) {
+	if expires == 0 || t.After(time.Unix(expires, 0).Add(Leeway)) {
 		return ErrExpired
 	}
 
@@ -180,12 +197,16 @@ func decodePart(part string, v any) error {
 
 // Sign makes a token. The login service uses it; a site never signs.
 func Sign(key ed25519.PrivateKey, kid string, c *Claims) (string, error) {
-	h, err := json.Marshal(Header{Alg: Algorithm, Kid: kid, Typ: TypeAccess})
+	return signAs(key, kid, TypeAccess, c)
+}
+
+func signAs(key ed25519.PrivateKey, kid, typ string, claims any) (string, error) {
+	h, err := json.Marshal(Header{Alg: Algorithm, Kid: kid, Typ: typ})
 	if err != nil {
 		return "", err
 	}
 
-	p, err := json.Marshal(c)
+	p, err := json.Marshal(claims)
 	if err != nil {
 		return "", err
 	}

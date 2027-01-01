@@ -39,7 +39,13 @@
 // 6. Put the admin pages behind auth.RequireAdmin. It needs a sign-in in the
 // last 15 minutes (step-up), and sends the admin to sign in again if not.
 //
-// 7. Serve the deployed version for the status panel of the admin hub:
+// 7. Put the routes that a program may call behind auth.RequireScope. A program
+// has a personal token of the user and trades it for an access token with a
+// scope. No other route accepts that token.
+//
+//	mux.Handle("/api/", auth.RequireScope(api, client.ScopeTasks))
+//
+// 8. Serve the deployed version for the status panel of the admin hub:
 //
 //	mux.Handle("GET /version", client.VersionHandler(version))
 //
