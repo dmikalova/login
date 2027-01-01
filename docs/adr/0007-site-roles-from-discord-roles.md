@@ -28,7 +28,8 @@ Discord roles of that user. These roles add to the manual roles.**
   reads the roles. At first the list left out the editor roles, which
   publish. On 2026-12-20 the user opened it to every site role: the admin
   of a server already chooses who gets each Discord role, and a link is
-  set by a login admin.
+  set by a login admin. On 2027-01-01 the list became the Codex roles only. A
+  server admin must not give access to the tools of mklv.tech (ADR 0008).
 - The roles of a user are the union of the manual roles and the roles of
   every link that matches, in every enabled server. No server has a
   precedence: a link adds roles and never takes a role away. To take a

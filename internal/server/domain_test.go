@@ -732,3 +732,20 @@ func TestReauthOnItsDomain(t *testing.T) {
 		t.Errorf("account: %d", w.Code)
 	}
 }
+
+// TestNoAccessPage checks that a user without a role can sign out there, and
+// that keyforge.cards has no such page.
+func TestNoAccessPage(t *testing.T) {
+	b := newDomainHarness(t).browser(t)
+	b.signInAt(mklvSide, "https://tasks.mklv.tech/")
+
+	w := b.get(mklvBase + client.NoAccessPath)
+	if w.Code != http.StatusForbidden ||
+		!bytes.Contains(w.Body.Bytes(), []byte(`<form method="post" action="/logout">`)) {
+		t.Errorf("no access: %d", w.Code)
+	}
+
+	if w := b.get(base + client.NoAccessPath); w.Code != http.StatusNotFound {
+		t.Errorf("keyforge.cards: %d", w.Code)
+	}
+}

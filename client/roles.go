@@ -26,19 +26,26 @@ const (
 	// codex.keyforge.cards: the proposals that an agent wrote, before they
 	// go to the reviewers.
 	RoleCodexJudgeAgentic = "codex-judge-agentic"
+	// RoleTasksUser uses tasks.mklv.tech with the data of the user.
+	RoleTasksUser = "tasks-user"
 )
 
-// Roles lists every site role, in the order of the admin hub: from the
-// fewest rights to the most.
-var Roles = []string{
+// NoAccessPath is the page of the login host for a signed-in user without
+// the role of a site. Only a domain with closed sites has it.
+const NoAccessPath = "/no-access"
+
+// Roles lists every site role, in the order of the admin hub: the Codex roles
+// from the fewest rights to the most, then the roles of mklv.tech.
+var Roles = append(slices.Clone(DiscordRoles), RoleTasksUser)
+
+// DiscordRoles lists the site roles that a Discord role may give (ADR
+// 0007): every Codex role, so a server admin can give the editor roles too.
+// A role of mklv.tech is never here. A server admin must not give access to
+// the tools of mklv.tech.
+var DiscordRoles = []string{
 	RoleCodexViewer, RoleCodexProposer, RoleCodexJudge, RoleCodexJudgeAgentic,
 	RoleCodexEditor, RoleCodexEditorTiming,
 }
-
-// DiscordRoles lists the site roles that a Discord role may give (ADR
-// 0007). Since 2026-12-20 every site role can come from Discord, so a
-// server admin can give the editor roles too.
-var DiscordRoles = Roles
 
 // LegacyRoles maps the old names of the Codex roles to the new ones. The
 // login service renames the stored roles at start, and a token from before
@@ -97,7 +104,8 @@ func (u *User) HasRole(roles ...string) bool {
 //
 //   - No user: a navigation goes to the sign-in page; another request gets
 //     401.
-//   - A user without the roles gets 403.
+//   - A user without the roles gets 403. On mklv.tech, a navigation goes to
+//     the page NoAccessPath of the login host, where the user can sign out.
 //
 // A role change reaches the token at the next refresh, within 15 minutes.
 // It also sets X-Robots-Tag: noindex on every response.
@@ -111,6 +119,8 @@ func (c *Client) RequireRole(next http.Handler, roles ...string) http.Handler {
 		switch {
 		case u == nil:
 			c.RequireUser(next).ServeHTTP(w, r)
+		case !u.HasRole(roles...) && c.domain == MklvTech && IsNavigation(r):
+			http.Redirect(w, r, c.loginURL+NoAccessPath, http.StatusSeeOther)
 		case !u.HasRole(roles...):
 			http.Error(w, "you do not have the role for this page", http.StatusForbidden)
 		default:

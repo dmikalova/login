@@ -3,6 +3,7 @@ package client
 import (
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -149,5 +150,60 @@ func TestBearerWithDomainCookie(t *testing.T) {
 		if w.Code != http.StatusForbidden {
 			t.Errorf("%s: %d", d, w.Code)
 		}
+	}
+}
+
+// TestNoAccess checks that a closed site refuses each user without its role,
+// also an admin and a user with the roles of the other domain.
+func TestNoAccess(t *testing.T) {
+	pub, priv := newKey(t)
+	site := New(Config{
+		Domain: MklvTech, Keys: StaticKeys{"k1": pub}, Now: func() time.Time { return t0 },
+	})
+	h := site.Middleware(
+		site.RequireRole(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusTeapot)
+		}), RoleTasksUser),
+	)
+
+	for _, tc := range []struct {
+		name  string
+		roles []string
+		admin bool
+		mode  string
+		want  int
+		loc   string
+	}{
+		{"the role", []string{RoleTasksUser}, false, "navigate", http.StatusTeapot, ""},
+		{"no role", nil, false, "navigate", http.StatusSeeOther, "https://login.mklv.tech/no-access"},
+		{"an admin", nil, true, "navigate", http.StatusSeeOther, "https://login.mklv.tech/no-access"},
+		{
+			"other roles", DiscordRoles, false, "navigate", http.StatusSeeOther,
+			"https://login.mklv.tech/no-access",
+		},
+		{"no role on an API", nil, false, "cors", http.StatusForbidden, ""},
+	} {
+		cl := claims()
+		cl.Issuer, cl.Audience = MklvTech.LoginURL(), MklvTech.Audience()
+		cl.Roles, cl.Admin = tc.roles, tc.admin
+
+		r := httptest.NewRequest(http.MethodGet, "https://tasks.mklv.tech/", nil)
+		r.Header.Set("Sec-Fetch-Mode", tc.mode)
+		r.AddCookie(&http.Cookie{Name: MklvTech.SessionCookie(), Value: sign(t, priv, "k1", cl)})
+
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+
+		if w.Code != tc.want || w.Header().Get("Location") != tc.loc {
+			t.Errorf("%s: %d %q", tc.name, w.Code, w.Header().Get("Location"))
+		}
+	}
+}
+
+// TestDiscordGivesNoMklvRole keeps the tools of mklv.tech out of the hands of
+// the admins of a Discord server.
+func TestDiscordGivesNoMklvRole(t *testing.T) {
+	if slices.Contains(DiscordRoles, RoleTasksUser) || !KnownRole(RoleTasksUser) {
+		t.Errorf("Discord roles %v, roles %v", DiscordRoles, Roles)
 	}
 }

@@ -107,6 +107,21 @@ templ EmailConfirmPage(v EmailConfirmView) {
 	}
 }
 
+// NoAccessPage tells a signed-in user that the account has no role for the
+// site.
+templ NoAccessPage(me *Me) {
+	@page("No access", me) {
+		<section class="panel">
+			<h1>No access</h1>
+			<p>Your account has no access to this site.</p>
+			<p>If you got access a moment ago, sign out and sign in again.</p>
+			<form method="post" action="/logout">
+				<button type="submit" class="primary">Sign out</button>
+			</form>
+		</section>
+	}
+}
+
 // LogoutPage confirms a sign-out. Sign-out is a POST, so a link alone
 // cannot sign a user out.
 templ LogoutPage(v LogoutView, me *Me) {

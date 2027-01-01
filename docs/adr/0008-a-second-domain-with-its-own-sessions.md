@@ -74,6 +74,19 @@ settings and the installed app stay on keyforge.cards only.
 - A change of the user name or the avatar shows on both domains.
 - "Sign out" ends only the session of its domain.
 
+### Access
+
+- Each person can make an account, because the pool is shared. An account gives
+  no access on mklv.tech.
+- Each site on mklv.tech has a site role (ADR 0005). The first one is
+  `tasks-user`. An admin gives it on the admin hub.
+- `client.RequireRole` refuses a user without the role. A navigation goes to
+  `login.mklv.tech/no-access`, where the user can sign out. Another request
+  gets 403.
+- The admin flag does not give access. The admin gives the role to their own
+  account.
+- A Discord role cannot give a role of mklv.tech (ADR 0007).
+
 ### Settings
 
 - `MKLV_BASE_URL` turns the domain on. Without it, the service does what it
@@ -105,8 +118,7 @@ deploy or a rollback signs nobody out of keyforge.cards.
   user IDs of Google and Discord are the same for each client.
 - The data export does not show the domain of a session.
 - The access token on mklv.tech has the admin flag and all the site roles. A
-  site on mklv.tech must check its own role. The default deny is a later
-  change.
+  site on mklv.tech must put each page behind its own role.
 - The saved theme of keyforge.cards does not apply on mklv.tech. That domain
   has other themes, and keeps the choice in the cookie `mklv-theme`.
 - The privacy policy must name mklv.tech and the `mklv_*` cookies before

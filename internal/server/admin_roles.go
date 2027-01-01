@@ -23,6 +23,7 @@ var roleDescriptions = map[string]string{
 		"on codex.keyforge.cards.",
 	client.RoleCodexJudgeAgentic: "Sees the agentic proposals on codex.keyforge.cards and moves them " +
 		"to the reviewers or discards them.",
+	client.RoleTasksUser: "Uses tasks.mklv.tech with the data of the user.",
 }
 
 // adminRolesPage lists each site role and the users who have it.

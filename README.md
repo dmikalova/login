@@ -141,6 +141,10 @@ A site needs no database and no secret. It needs the `client` package.
    Use `u.HasRole(client.RoleCodexJudge)` inside a page. A role change
    reaches the token at the next refresh, within 15 minutes.
 
+   Put each page of a site on mklv.tech behind its role, such as
+   `client.RoleTasksUser`. A user without the role goes to a page that
+   says "No access".
+
 7. Show the deployed version in the status panel of the hub:
 
    ```go

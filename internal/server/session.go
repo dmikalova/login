@@ -292,6 +292,12 @@ func (s *Server) logoutPage(w http.ResponseWriter, r *http.Request) {
 	)
 }
 
+// noAccessPage is where a closed site sends a signed-in user without its
+// role.
+func (s *Server) noAccessPage(w http.ResponseWriter, r *http.Request) {
+	s.render(w, r, http.StatusForbidden, web.NoAccessPage(s.meOf(r)))
+}
+
 // logout revokes the session of this browser and clears its cookies. An
 // expired token still names its session.
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {

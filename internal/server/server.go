@@ -190,6 +190,8 @@ func (s *Server) loginRoutes() http.Handler {
 		if err := kfui.MountPWA(mux, kfui.Login); err != nil {
 			panic(err) // The registry holds the app.
 		}
+	} else {
+		mux.HandleFunc("GET "+client.NoAccessPath, s.noAccessPage)
 	}
 
 	mux.HandleFunc("GET /{$}", s.signInPage)
