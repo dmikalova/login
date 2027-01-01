@@ -8,7 +8,7 @@ templ SignInPage(v SignInView) {
 				<h1>Sign in again</h1>
 				<p>This page needs a recent sign-in. Sign in again to continue.</p>
 			} else {
-				<h1>{ Title }</h1>
+				<h1>{ brandOf(ctx).Title }</h1>
 			}
 			if v.Error != "" {
 				<p class="error" role="alert">{ v.Error }</p>
@@ -101,7 +101,7 @@ templ EmailConfirmPage(v EmailConfirmView) {
 			<form method="post" action="/email/confirm">
 				<input type="hidden" name="ticket" value={ v.Ticket }/>
 				<button type="submit" class="primary">Sign in</button>
-				<a class="button" href="https://keyforge.cards">Cancel</a>
+				<a class="button" href={ templ.SafeURL(brandOf(ctx).Home) }>Cancel</a>
 			</form>
 		</section>
 	}

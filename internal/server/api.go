@@ -33,6 +33,8 @@ import (
 //	GET    /api/export             the data export (JSON)
 //	POST   /api/view               count a page view (ADR 0002); no sign-in needed
 //
+// The settings and the page views are only on login.keyforge.cards.
+//
 // An expired access token gives 401 {"error": "expired"}: POST /refresh
 // with credentials, then call again.
 func (s *Server) apiRoutes(mux *http.ServeMux) {
@@ -40,15 +42,18 @@ func (s *Server) apiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/me", s.cors(s.apiAuthed(s.apiDelete)))
 	mux.HandleFunc("PUT /api/me/avatar", s.cors(s.apiAuthed(s.apiSetAvatar)))
 	mux.HandleFunc("PUT /api/me/username", s.cors(s.apiAuthed(s.apiSetUsername)))
-	mux.HandleFunc("PUT /api/me/settings", s.cors(s.apiAuthed(s.apiSetSetting)))
 	mux.HandleFunc("GET /api/avatars", s.cors(s.apiAuthed(s.apiAvatars)))
 	mux.HandleFunc("DELETE /api/identities/{id}", s.cors(s.apiAuthed(s.apiUnlink)))
 	mux.HandleFunc("POST /api/logout", s.cors(s.apiLogout))
 	mux.HandleFunc("POST /api/logout-all", s.cors(s.apiAuthed(s.apiLogoutAll)))
 	mux.HandleFunc("GET /api/export", s.cors(s.apiAuthed(s.apiExport)))
-	mux.HandleFunc("POST /api/view", s.cors(s.apiView))
 	mux.HandleFunc("OPTIONS /api/", s.cors(nil))
-	s.extensionRoutes(mux)
+
+	if s.first() {
+		mux.HandleFunc("PUT /api/me/settings", s.cors(s.apiAuthed(s.apiSetSetting)))
+		mux.HandleFunc("POST /api/view", s.cors(s.apiView))
+		s.extensionRoutes(mux)
+	}
 }
 
 // cors answers CORS for the allowed origins only, with credentials. A nil
@@ -193,7 +198,7 @@ func (s *Server) apiMe(w http.ResponseWriter, r *http.Request, c *client.Claims,
 			// data-mk-role). Each site checks the role in the token again.
 			"roles": s.svc.Roles(r.Context(), p.User),
 		},
-		"settings":    settingsJSON(p.User.Settings),
+		"settings":    s.settingsOf(p.User),
 		"identities":  ids,
 		"linkable":    linkable,
 		"linkOptions": options,
@@ -380,10 +385,10 @@ func (s *Server) apiDelete(
 }
 
 // accountHome is the account page that the menu of each site links to: the
-// page of the cookie domain, which combines the settings of every site, or
-// the page of login without a cookie domain.
+// page of keyforge.cards, which combines the settings of every site. Another
+// domain, or keyforge.cards without a cookie domain, has the page of login.
 func (s *Server) accountHome() string {
-	if d := strings.TrimPrefix(s.o.CookieDomain, "."); d != "" {
+	if d := strings.TrimPrefix(s.o.CookieDomain, "."); d != "" && s.first() {
 		return "https://" + d + "/account"
 	}
 
@@ -433,6 +438,17 @@ func (s *Server) apiSetUsername(
 
 	s.reissue(w, r, sess)
 	writeJSON(w, http.StatusOK, map[string]string{"username": u.Username})
+}
+
+// settingsOf returns the saved settings for the sites of the domain. They
+// are settings of the keyforge.cards sites, such as a house theme that no
+// other domain has, so another domain gets none.
+func (s *Server) settingsOf(u store.User) map[string]string {
+	if !s.first() {
+		return map[string]string{}
+	}
+
+	return settingsJSON(u.Settings)
 }
 
 func settingsJSON(m map[string]string) map[string]string {

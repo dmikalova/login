@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -98,6 +97,8 @@ type Config struct {
 	// Dev allows http://localhost return URLs and origins, and sets the
 	// cookies without a domain.
 	Dev bool
+	// Mklv is the second domain, mklv.tech. Nil turns it off.
+	Mklv *Domain
 }
 
 type secrets struct {
@@ -178,6 +179,8 @@ func Load(path string) (Config, error) {
 		cfg.CookieDomain = ""
 	}
 
+	cfg.Mklv = mklvDomain(cfg.Dev)
+
 	return cfg, cfg.validate()
 }
 
@@ -211,13 +214,11 @@ func (c Config) validate() error {
 		return errors.New("DATABASE_URL_TRANSACTION is empty")
 	}
 
-	u, err := url.Parse(c.BaseURL)
-	if err != nil || u.Host == "" || u.Path != "" ||
-		(u.Scheme != "https" && (!c.Dev || u.Scheme != "http")) {
+	if !c.isOrigin(c.BaseURL) {
 		return errors.New("BASE_URL is not an https origin")
 	}
 
-	return nil
+	return c.validateMklv()
 }
 
 // SignInReady reports whether sign-in can work: it needs the KEK.
@@ -267,6 +268,10 @@ func (c Config) Missing() []string {
 
 	if !c.EmailReady() {
 		out = append(out, "SES_ROLE_ARN: email sign-in is off")
+	}
+
+	if c.Mklv != nil && c.EmailReady() && !c.MklvEmailReady() {
+		out = append(out, "MKLV_MAIL_FROM: email sign-in is off on mklv.tech")
 	}
 
 	if !c.InboxReady() {

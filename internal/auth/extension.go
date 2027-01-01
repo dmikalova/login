@@ -31,7 +31,7 @@ func (s *Service) NewExtensionToken(ctx context.Context, from store.Session) (st
 	}
 	token := seal.Token()
 
-	if err := s.Store.CreateSession(ctx, sess, seal.Hash(token)); err != nil {
+	if err := s.Store.CreateSession(ctx, sess, s.hash(token)); err != nil {
 		return "", fmt.Errorf("create an extension session: %w", err)
 	}
 
@@ -44,7 +44,7 @@ func (s *Service) RevokeExtensionToken(ctx context.Context, token string) error 
 		return ErrNoSession
 	}
 
-	sess, err := s.Store.UseLongToken(ctx, seal.Hash(token), ExtensionProvider, s.now(), 0)
+	sess, err := s.Store.UseLongToken(ctx, s.hash(token), ExtensionProvider, s.now(), 0)
 	if errors.Is(err, store.ErrNotFound) {
 		return ErrNoSession
 	}
@@ -65,7 +65,7 @@ func (s *Service) ExtensionAccess(ctx context.Context, token string) (string, st
 
 	sess, err := s.Store.UseLongToken(
 		ctx,
-		seal.Hash(token),
+		s.hash(token),
 		ExtensionProvider,
 		s.now(),
 		SessionLifetime,

@@ -84,7 +84,6 @@ yet. Each provider turns on when its keys arrive.
    2. The baseline assumes `tofu-ci`, and the backups bucket is imported.
    3. SES, its DNS records and the role `service/login-ses`; the new
       config of the login service and the host admin.keyforge.cards.
-      login.mklv.tech goes.
    4. The static key path goes from the AWS provider.
 
    If a run fails, revert that commit on main, then fix it.
@@ -113,3 +112,49 @@ yet. Each provider turns on when its keys arrive.
 
 13. **Optional.** Subscribe your address to the SNS topic
     `ses-login-events` to read the bounces and complaints.
+
+## Turn on mklv.tech
+
+The service serves mklv.tech as a second domain (ADR 0008). These steps turn
+it on after the steps above. Until step 4, the service serves only
+keyforge.cards. No step changes a session of keyforge.cards.
+
+Warning: do step 2 and step 3 before step 4. If you do not, the Google and
+Discord buttons on login.mklv.tech show an error of the provider.
+
+1. **Deploy the code.** Push the login repo to main and wait for CI. Make sure
+   that you are still signed in at `https://keyforge.cards`.
+
+2. **Add the Google redirect URI.** Open Google Auth Platform in the project
+   `keyforge-cards-auth`.
+   1. In Branding, add the authorized domain `mklv.tech`.
+   2. In Clients, open the web client of login.
+   3. Add the redirect URI `https://login.mklv.tech/callback/google`.
+   4. Keep the redirect URI of login.keyforge.cards.
+
+3. **Add the Discord redirect.** In the Discord developer portal, open the
+   application keyforge.cards. In OAuth2, add the redirect
+   `https://login.mklv.tech/callback/discord`. Keep the other redirect.
+
+4. **Add the host.** In the infrastructure repo, push the commit that adds
+   login.mklv.tech to `gcp/apps/login`. It makes the domain mapping and the
+   DNS record, and sets `MKLV_BASE_URL`. Wait for the certificate. Then
+   `https://login.mklv.tech/health` answers `ok`.
+
+5. **Test the sign-in.** Open
+   `https://login.mklv.tech/?return=https%3A%2F%2Flogin.mklv.tech%2Faccount`.
+   Sign in with Google, and then with Discord. Each one must show the user ID
+   of your keyforge.cards account. Make sure that you are still signed in at
+   `https://keyforge.cards`.
+
+6. **Make the email sender.** Push the commit that adds `mail.mklv.tech` to
+   `aws/apps/login`. It makes the SES identity and its DNS records. It also
+   lets the role `service/login-ses` send from `login@mail.mklv.tech`. In the
+   SES console (us-west-2), wait until `mail.mklv.tech` is verified.
+
+7. **Turn on the email.** Push the commit that sets `MKLV_MAIL_FROM` in
+   `gcp/apps/login`. Ask for a link at `https://login.mklv.tech` and open it.
+   The email must name mklv.tech, and the link must go to login.mklv.tech.
+
+To turn mklv.tech off, remove `MKLV_BASE_URL`. The sessions of keyforge.cards
+stay.

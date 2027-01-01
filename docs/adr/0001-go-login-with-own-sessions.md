@@ -150,8 +150,11 @@ that every site checks offline.**
 
 ## Consequences
 
-- The `tasks` app on mklv.tech loses its login. The user accepted this.
-- login.mklv.tech goes away. login.keyforge.cards is the only login host.
+- [ADR 0008](0008-a-second-domain-with-its-own-sessions.md) replaces this
+  line: the `tasks` app on mklv.tech loses its login.
+- [ADR 0008](0008-a-second-domain-with-its-own-sessions.md) replaces this
+  line: login.mklv.tech goes away, and login.keyforge.cards is the only login
+  host.
 - A revoked session can still read a site for up to 15 minutes.
 - Email sign-in needs SES production access. Until then, SES sends only to
   verified addresses.

@@ -108,6 +108,13 @@ type harness struct {
 func newHarness(t *testing.T) *harness {
 	t.Helper()
 
+	return newHarnessWith(t, func(*Options) {})
+}
+
+// newHarnessWith makes a harness after edit changed its options.
+func newHarnessWith(t *testing.T, edit func(*Options)) *harness {
+	t.Helper()
+
 	now := t0
 	clock := func() time.Time { return now }
 	st := store.NewMemory()
@@ -144,7 +151,7 @@ func newHarness(t *testing.T) *harness {
 		Config: auth.Config{Issuer: base, Audience: client.DefaultAudience},
 	}
 
-	s := New(Options{
+	o := Options{
 		Service:      svc,
 		Keys:         km,
 		Ring:         ring,
@@ -163,7 +170,10 @@ func newHarness(t *testing.T) *harness {
 			Default: "https://keyforge.cards/",
 		},
 		Now: clock,
-	})
+	}
+	edit(&o)
+
+	s := New(o)
 	s.pow.MaxNumber = 500
 
 	return &harness{

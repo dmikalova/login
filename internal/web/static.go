@@ -13,8 +13,8 @@ import (
 //go:embed static
 var embedded embed.FS
 
-// static is the static tree of the service: its style sheet and scripts.
-var static = func() fs.FS {
+// own is the static tree of the service: its style sheet and scripts.
+var own = func() fs.FS {
 	sub, err := fs.Sub(embedded, "static")
 	if err != nil {
 		panic(err) // The embed directive guarantees the directory.
@@ -26,13 +26,13 @@ var static = func() fs.FS {
 // Title is the title of the site.
 const Title = "Login to KF Cards"
 
-// Site is the frame of every page: the keyforge.cards header with the menu,
-// the dialogs, the house themes and the static files. Every page uses it, so
-// the login pages look like the other sites.
+// Site is the frame of the keyforge.cards pages: the header with the menu,
+// the dialogs, the house themes and the static files. Every page of
+// KeyforgeCards uses it, so the login pages look like the other sites.
 var Site = func() *layout.Site {
 	s, err := kfui.NewSite(kfui.Site{
 		App:     kfui.Login,
-		Static:  static,
+		Static:  own,
 		Title:   Title,
 		Intro:   aboutText(),
 		Credits: []layout.Credit{kfui.CreditMasterVault},

@@ -98,9 +98,9 @@ func (s *Server) signInView(
 	return v
 }
 
-// flow is the state of one provider sign-in. It travels in the kf_oauth
-// cookie, sealed with the KEK, so the browser can neither read nor change
-// it.
+// flow is the state of one provider sign-in. It travels in the flow cookie
+// (kf_oauth), sealed with a key of the domain, so the browser can neither
+// read nor change it, and another domain cannot open it.
 type flow struct {
 	Provider string `json:"p"`
 	State    string `json:"s"`
@@ -193,7 +193,7 @@ func (s *Server) start(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sealed, err := s.sealJSON("kf_oauth", f)
+	sealed, err := s.sealJSON(s.names.flow, f)
 	if err != nil {
 		s.fail(w, r, "seal the sign-in flow", err)
 
@@ -203,7 +203,7 @@ func (s *Server) start(w http.ResponseWriter, r *http.Request) {
 	setCookie(
 		w,
 		&http.Cookie{
-			Name:   flowCookie,
+			Name:   s.names.flow,
 			Value:  sealed,
 			Path:   "/callback/",
 			MaxAge: int(flowTTL / time.Second),
@@ -215,8 +215,8 @@ func (s *Server) start(w http.ResponseWriter, r *http.Request) {
 // callback is GET /callback/{provider}: the provider sends the browser
 // back with a code and the state.
 func (s *Server) callback(w http.ResponseWriter, r *http.Request) {
-	raw := cookie(r, flowCookie)
-	clearCookie(w, flowCookie, "/callback/", "")
+	raw := cookie(r, s.names.flow)
+	clearCookie(w, s.names.flow, "/callback/", "")
 
 	p, ok := s.provs[r.PathValue("provider")]
 	if !ok || !s.signInOn() {
@@ -228,7 +228,7 @@ func (s *Server) callback(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 
 	var f flow
-	if raw == "" || s.openJSON("kf_oauth", raw, &f) != nil || f.Provider != p.Name() ||
+	if raw == "" || s.openJSON(s.names.flow, raw, &f) != nil || f.Provider != p.Name() ||
 		s.now().Unix() > f.Expires || f.State == "" ||
 		subtle.ConstantTimeCompare([]byte(f.State), []byte(q.Get("state"))) != 1 {
 		s.message(
@@ -399,7 +399,7 @@ func (s *Server) emailRequest(w http.ResponseWriter, r *http.Request) {
 	setCookie(
 		w,
 		&http.Cookie{
-			Name:   bindCookie,
+			Name:   s.names.bind,
 			Value:  req.Bind,
 			Path:   "/email/",
 			MaxAge: int(auth.EmailTTL / time.Second),
@@ -456,6 +456,9 @@ type ticket struct {
 	Expires  int64  `json:"e"`
 }
 
+// ticketPurpose is the seal purpose of the tickets of the domain.
+func (s *Server) ticketPurpose() string { return s.domain.CookiePrefix() + "ticket" }
+
 // emailVerify is POST /email/verify: it uses the token once. In the browser
 // that asked for the link, it signs in. In another browser it asks to
 // confirm first, which stops a link sent by someone else from signing a
@@ -479,7 +482,7 @@ func (s *Server) emailVerify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	res, err := s.svc.ConsumeEmail(r.Context(), r.FormValue("t"), cookie(r, bindCookie))
+	res, err := s.svc.ConsumeEmail(r.Context(), r.FormValue("t"), cookie(r, s.names.bind))
 	if errors.Is(err, store.ErrNotFound) {
 		s.message(
 			w,
@@ -498,7 +501,7 @@ func (s *Server) emailVerify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	clearCookie(w, bindCookie, "/email/", "")
+	clearCookie(w, s.names.bind, "/email/", "")
 	t := res.Token
 
 	if res.Bound {
@@ -507,7 +510,7 @@ func (s *Server) emailVerify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sealed, err := s.sealJSON("kf_ticket", ticket{
+	sealed, err := s.sealJSON(s.ticketPurpose(), ticket{
 		ID: seal.Token(), Email: t.Email, Intent: t.Intent, LinkUser: t.LinkUserID,
 		Return: t.ReturnURL, Expires: s.now().Add(ticketTTL).Unix(),
 	})
@@ -535,7 +538,7 @@ func (s *Server) emailConfirm(w http.ResponseWriter, r *http.Request) {
 
 	var t ticket
 	if err := s.openJSON(
-		"kf_ticket",
+		s.ticketPurpose(),
 		r.FormValue("ticket"),
 		&t,
 	); err != nil ||

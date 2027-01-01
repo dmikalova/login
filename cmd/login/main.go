@@ -1,6 +1,7 @@
-// Command login serves the accounts of keyforge.cards: sign-in with Google,
-// Discord or an email link at login.keyforge.cards, the access token keys
-// (JWKS) for the sites, and the admin hub at admin.keyforge.cards.
+// Command login serves the accounts of keyforge.cards and mklv.tech: sign-in
+// with Google, Discord or an email link at the login host of each domain, the
+// access token keys (JWKS) for the sites, and the admin hub at
+// admin.keyforge.cards.
 package main
 
 import (
@@ -31,6 +32,7 @@ import (
 	"github.com/dmikalova/login/internal/sitedata"
 	"github.com/dmikalova/login/internal/sns"
 	"github.com/dmikalova/login/internal/store"
+	"github.com/dmikalova/login/internal/web"
 )
 
 const (
@@ -128,6 +130,10 @@ func run() error {
 		return err
 	}
 
+	if err := addMklv(cfg, svc, &opts); err != nil {
+		return err
+	}
+
 	box := setupInbox(cfg, db, &opts, log)
 
 	if len(cfg.DataSites) > 0 {
@@ -196,27 +202,10 @@ func setupSignIn(
 	svc.Signer = km
 	opts.Keys, opts.Ring = km, ring
 
-	if cfg.GoogleReady() {
-		opts.Providers = append(opts.Providers, &oauth.Google{
-			ClientID: cfg.GoogleClientID, ClientSecret: cfg.GoogleClientSecret,
-			RedirectURL: cfg.BaseURL + "/callback/google",
-		})
-	}
-
-	if cfg.DiscordReady() {
-		opts.Providers = append(opts.Providers, &oauth.Discord{
-			ClientID: cfg.DiscordClientID, ClientSecret: cfg.DiscordClientSecret,
-			RedirectURL: cfg.BaseURL + "/callback/discord",
-		})
-	}
+	opts.Providers = providers(cfg, cfg.BaseURL)
 
 	if cfg.EmailReady() {
-		m, err := mail.New(mail.Config{
-			RoleARN:          cfg.SESRoleARN,
-			Region:           cfg.SESRegion,
-			From:             cfg.MailFrom,
-			ConfigurationSet: cfg.SESConfigSet,
-		})
+		m, err := mailer(cfg, cfg.MailFrom)
 		if err != nil {
 			return err
 		}
@@ -224,6 +213,82 @@ func setupSignIn(
 		svc.Mailer = m
 		opts.EmailOn = true
 	}
+
+	return nil
+}
+
+// providers returns the configured providers of a login host. The provider
+// sends the browser back to a URL of baseURL, which comes from the config.
+func providers(cfg config.Config, baseURL string) []oauth.Provider {
+	var out []oauth.Provider
+
+	if cfg.GoogleReady() {
+		out = append(out, &oauth.Google{
+			ClientID: cfg.GoogleClientID, ClientSecret: cfg.GoogleClientSecret,
+			RedirectURL: baseURL + "/callback/google",
+		})
+	}
+
+	if cfg.DiscordReady() {
+		out = append(out, &oauth.Discord{
+			ClientID: cfg.DiscordClientID, ClientSecret: cfg.DiscordClientSecret,
+			RedirectURL: baseURL + "/callback/discord",
+		})
+	}
+
+	return out
+}
+
+// mailer returns an SES mailer with a sender.
+func mailer(cfg config.Config, from string) (*mail.SES, error) {
+	return mail.New(mail.Config{
+		RoleARN:          cfg.SESRoleARN,
+		Region:           cfg.SESRegion,
+		From:             from,
+		ConfigurationSet: cfg.SESConfigSet,
+	})
+}
+
+// addMklv adds the login host of mklv.tech, if it is configured. Call it
+// after setupSignIn: the domain shares the signing keys of svc.
+func addMklv(cfg config.Config, svc *auth.Service, opts *server.Options) error {
+	d := cfg.Mklv
+	if d == nil {
+		return nil
+	}
+
+	var m auth.Mailer
+
+	if cfg.MklvEmailReady() {
+		ses, err := mailer(cfg, d.MailFrom)
+		if err != nil {
+			return err
+		}
+
+		m = ses
+	}
+
+	name := string(d.Name)
+	opts.Domains = append(opts.Domains, server.Domain{
+		Name: d.Name,
+		Service: svc.ForDomain(auth.Config{
+			Issuer:   d.BaseURL,
+			Audience: d.Name.Audience(),
+			Product:  auth.Product{Name: name, Signature: name},
+			HashTag:  name,
+			Admins:   cfg.Admins,
+		}, m),
+		Providers:    providers(cfg, d.BaseURL),
+		EmailOn:      m != nil,
+		BaseURL:      d.BaseURL,
+		CookieDomain: d.CookieDomain,
+		Returns: server.Returns{
+			Hosts:   d.ReturnHosts,
+			Dev:     cfg.Dev,
+			Default: "https://mklv.tech/",
+		},
+		Brand: web.MklvTech,
+	})
 
 	return nil
 }

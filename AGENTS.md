@@ -6,7 +6,8 @@ Conventions for this repository. The design is in
 `docs/adr/0003-admin-inbox.md`. The export and the delete of the site data
 are in `docs/adr/0004-site-data-in-export-and-delete.md`. The site roles are
 in `docs/adr/0005-site-roles-in-the-token.md`. The site roles from Discord
-roles are in `docs/adr/0007-site-roles-from-discord-roles.md`.
+roles are in `docs/adr/0007-site-roles-from-discord-roles.md`. The second
+domain, mklv.tech, is in `docs/adr/0008-a-second-domain-with-its-own-sessions.md`.
 
 ## Validation
 
@@ -39,7 +40,7 @@ errors and Content Security Policy errors.
 | `idtoken`               | Checks the service ID tokens. The sites import it too.       |
 | `internal/avatar`       | The card art avatars and the crop rule                       |
 | `internal/visits`       | The page view counter: daily keys, bot filter, report        |
-| `internal/server`       | The routes of login.keyforge.cards and admin.keyforge.cards  |
+| `internal/server`       | The routes of the login hosts and admin.keyforge.cards       |
 | `internal/web`          | templ pages and the embedded static files                    |
 | `db/schema.hcl`         | The Atlas schema that CI applies                             |
 
@@ -59,8 +60,14 @@ errors and Content Security Policy errors.
 - **Every account delete goes through `Server.deleteAccount`.** It stores a
   pending delete for each site before the account goes (ADR 0004). Do not
   call `auth.Service.Delete` from a route.
-- **Exact return hosts only.** Add a host to `config.DefaultReturnHosts`; do
-  not add a wildcard.
+- **Exact return hosts only.** Add a host to `config.DefaultReturnHosts`, or
+  to `config.MklvReturnHosts` for mklv.tech. Do not add a wildcard. Do not put
+  a host in both lists.
+- **Keep the domains apart (ADR 0008).** In a route, take each cookie name,
+  URL and return host from the `Server` value. Do not build a URL from the
+  `Host` header. Hash a stored token with `auth.Service.hash`.
+- **Never change a `kf_` cookie, or the issuer or audience of
+  keyforge.cards.** A change signs every person out.
 - **No third-party resource on a page.** The Content Security Policy in
   `internal/server/server.go` enforces it.
 - **Commit the generated templ code.**

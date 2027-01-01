@@ -59,7 +59,7 @@ func (s *Service) RequestEmail(ctx context.Context, r EmailRequest) error {
 
 	token := seal.Token()
 	t := store.EmailToken{
-		Hash:       seal.Hash(token),
+		Hash:       s.hash(token),
 		Email:      email,
 		Intent:     r.Intent,
 		LinkUserID: r.LinkUserID,
@@ -76,7 +76,7 @@ func (s *Service) RequestEmail(ctx context.Context, r EmailRequest) error {
 		return err
 	}
 
-	return s.Mailer.Send(ctx, SignInMessage(email, r.VerifyURL(token), r.Intent))
+	return s.Mailer.Send(ctx, s.signInMessage(email, r.VerifyURL(token), r.Intent))
 }
 
 // EmailResult is a used email token.
@@ -92,7 +92,7 @@ func (s *Service) ConsumeEmail(ctx context.Context, token, bind string) (EmailRe
 		return EmailResult{}, store.ErrNotFound
 	}
 
-	t, err := s.Store.ConsumeEmailToken(ctx, seal.Hash(token), s.now())
+	t, err := s.Store.ConsumeEmailToken(ctx, s.hash(token), s.now())
 	if err != nil {
 		return EmailResult{}, err
 	}
@@ -103,11 +103,19 @@ func (s *Service) ConsumeEmail(ctx context.Context, token, bind string) (EmailRe
 	return EmailResult{Token: t, Bound: bound}, nil
 }
 
-// SignInMessage is the email with the sign-in link.
-func SignInMessage(email, link, intent string) Message {
-	action := "sign in to KF Cards"
+// keyforgeCards is the default product.
+var keyforgeCards = Product{Name: "KF Cards", Signature: "KF Cards (keyforge.cards)"}
+
+// signInMessage is the email with the sign-in link.
+func (s *Service) signInMessage(email, link, intent string) Message {
+	p := s.Config.Product
+	if p == (Product{}) {
+		p = keyforgeCards
+	}
+
+	action := "sign in to " + p.Name
 	if intent == store.IntentLink {
-		action = "add this email to your KF Cards account"
+		action = "add this email to your " + p.Name + " account"
 	}
 
 	text := fmt.Sprintf(`Hello,
@@ -120,8 +128,8 @@ The link works once, for 15 minutes.
 
 If you did not ask for this email, ignore it. Nobody can sign in without the link.
 
-KF Cards (keyforge.cards)
-`, action, link)
+%s
+`, action, link, p.Signature)
 
 	page := fmt.Sprintf(`<!DOCTYPE html><html><body style="font-family:sans-serif;line-height:1.5">
 <p>Hello,</p>
@@ -129,10 +137,11 @@ KF Cards (keyforge.cards)
 <p><a href="%s">%s</a></p>
 <p>The link works once, for 15 minutes.</p>
 <p>If you did not ask for this email, ignore it. Nobody can sign in without the link.</p>
-<p>KF Cards (keyforge.cards)</p>
-</body></html>`, html.EscapeString(action), html.EscapeString(link), html.EscapeString(link))
+<p>%s</p>
+</body></html>`, html.EscapeString(action), html.EscapeString(link), html.EscapeString(link),
+		html.EscapeString(p.Signature))
 
-	return Message{To: email, Subject: "Your KF Cards sign-in link", Text: text, HTML: page}
+	return Message{To: email, Subject: "Your " + p.Name + " sign-in link", Text: text, HTML: page}
 }
 
 // Profile is the account data that the account page and API show.

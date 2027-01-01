@@ -75,11 +75,26 @@ type Config struct {
 	// https://login.keyforge.cards.
 	Issuer   string
 	Audience string
+	// Product is the name of the sites in the sign-in email. Default:
+	// "KF Cards (keyforge.cards)".
+	Product Product
+	// HashTag goes after the hash of each refresh and email token in the
+	// store. A token of one domain is then unknown on another domain. The
+	// first domain has no tag, so its stored hashes stay valid.
+	HashTag string
 	// Admins are the user IDs of the admins.
 	Admins []string
 }
 
-// Service is the account logic.
+// Product names the sites of a domain in the sign-in email.
+type Product struct {
+	// Name is the name in a sentence, such as "KF Cards".
+	Name string
+	// Signature is the last line of the email.
+	Signature string
+}
+
+// Service is the account logic of one domain. See ForDomain.
 type Service struct {
 	Store   store.Store
 	Signer  Signer
@@ -91,6 +106,22 @@ type Service struct {
 	Config  Config
 	Log     *slog.Logger
 	Now     func() time.Time
+}
+
+// ForDomain returns a service with the same accounts for another domain. It
+// signs tokens for the issuer and the audience of cfg, and it knows only the
+// refresh and email tokens with the tag of cfg.
+func (s *Service) ForDomain(cfg Config, m Mailer) *Service {
+	d := *s
+	d.Config, d.Mailer = cfg, m
+
+	return &d
+}
+
+// hash returns the store key of a token. A plain hash has 32 bytes and a
+// tagged hash is longer, so no token can have the key of another domain.
+func (s *Service) hash(token string) []byte {
+	return append(seal.Hash(token), s.Config.HashTag...)
 }
 
 // RoleSource gives site roles from outside the store.
@@ -320,7 +351,7 @@ func (s *Service) NewSession(ctx context.Context, userID, provider string) (Toke
 	}
 	refresh := seal.Token()
 
-	if err := s.Store.CreateSession(ctx, sess, seal.Hash(refresh)); err != nil {
+	if err := s.Store.CreateSession(ctx, sess, s.hash(refresh)); err != nil {
 		return Tokens{}, fmt.Errorf("create a session: %w", err)
 	}
 
@@ -344,8 +375,8 @@ func (s *Service) Refresh(ctx context.Context, refresh string) (Tokens, error) {
 
 	sess, rot, err := s.Store.RotateRefresh(
 		ctx,
-		seal.Hash(refresh),
-		seal.Hash(next),
+		s.hash(refresh),
+		s.hash(next),
 		s.now(),
 		RefreshGrace,
 		SessionLifetime,

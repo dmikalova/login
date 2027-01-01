@@ -5,11 +5,11 @@ import (
 	"github.com/dmikalova/mklv-ui/layout"
 )
 
-// page is the frame of every page: the keyforge-ui shell with the header,
+// page is the frame of every page: the shell of the brand with the header,
 // the menu and the dialogs. The content is in the middle of the screen. No
 // page loads a third-party resource.
 templ page(title string, me *Me) {
-	@layout.Shell(Site, layout.Page{Title: title, NoIndex: true, Reader: me.reader()}) {
+	@layout.Shell(brandOf(ctx).Site, layout.Page{Title: title, NoIndex: true, Reader: me.reader()}) {
 		<main id="main" class="center">
 			{ children... }
 		</main>
@@ -17,13 +17,13 @@ templ page(title string, me *Me) {
 }
 
 // signInPage is the frame of a sign-in page. Its link preview, such as in a
-// Discord message, is only "Sign in to KF Cards".
+// Discord message, is only "Sign in to KF Cards", or the name of another brand.
 templ signInPage(me *Me) {
-	@layout.Shell(Site, layout.Page{
+	@layout.Shell(brandOf(ctx).Site, layout.Page{
 		Title:         "Sign in",
 		NoIndex:       true,
 		NoDescription: true,
-		OG:            layout.OG{Title: "Sign in to KF Cards"},
+		OG:            layout.OG{Title: "Sign in to " + brandOf(ctx).Name},
 		Reader:        me.reader(),
 	}) {
 		<main id="main" class="center">
@@ -37,6 +37,15 @@ templ aboutText() {
 	<p>
 		One sign-in for the KF Cards sites. The sites get your user ID, your name and your
 		avatar card, not your email address.
+	</p>
+}
+
+// mklvAboutText is the first part of the About dialog on mklv.tech.
+templ mklvAboutText() {
+	<p>
+		One sign-in for the mklv.tech sites. The account is the same as on
+		keyforge.cards. The sites get your user ID, your name and your avatar card, not your
+		email address.
 	</p>
 }
 

@@ -11,7 +11,9 @@ import (
 	"github.com/dmikalova/login/internal/web"
 )
 
-// The cookie names. The access token cookie is client.CookieName.
+// The cookie names of keyforge.cards. The access token cookie is
+// client.CookieName. Another domain has the same names with its own prefix
+// (cookieNamesOf).
 const (
 	refreshCookie = "kf_refresh"
 	flowCookie    = "kf_oauth"
@@ -43,7 +45,7 @@ func (s *Server) setSession(w http.ResponseWriter, t auth.Tokens) {
 	setCookie(
 		w,
 		&http.Cookie{
-			Name:   client.CookieName,
+			Name:   s.names.session,
 			Value:  t.Access,
 			Path:   "/",
 			Domain: s.o.CookieDomain,
@@ -54,7 +56,7 @@ func (s *Server) setSession(w http.ResponseWriter, t auth.Tokens) {
 	if t.Refresh != "" {
 		setCookie(
 			w,
-			&http.Cookie{Name: refreshCookie, Value: t.Refresh, Path: refreshPath, MaxAge: age},
+			&http.Cookie{Name: s.names.refresh, Value: t.Refresh, Path: refreshPath, MaxAge: age},
 		)
 	}
 
@@ -67,7 +69,7 @@ func (s *Server) setSession(w http.ResponseWriter, t auth.Tokens) {
 // redirect loop.
 func (s *Server) setRefreshed(w http.ResponseWriter) {
 	setCookie(w, &http.Cookie{
-		Name:   client.RefreshedCookie,
+		Name:   s.names.refreshed,
 		Value:  "1",
 		Path:   "/",
 		Domain: s.o.CookieDomain,
@@ -78,7 +80,7 @@ func (s *Server) setRefreshed(w http.ResponseWriter) {
 func (s *Server) setHint(w http.ResponseWriter) {
 	// A script reads the hint, so it is not HttpOnly.
 	http.SetCookie(w, &http.Cookie{
-		Name:   hintCookie,
+		Name:   s.names.hint,
 		Value:  "1",
 		Path:   "/",
 		Domain: s.o.CookieDomain,
@@ -94,7 +96,7 @@ func (s *Server) setHint(w http.ResponseWriter) {
 // session from before the hint has none, and the sites show it as signed
 // out until the browser comes back here.
 func (s *Server) keepHint(w http.ResponseWriter, r *http.Request) {
-	if cookie(r, hintCookie) == "" {
+	if cookie(r, s.names.hint) == "" {
 		s.setHint(w)
 	}
 }
@@ -102,15 +104,15 @@ func (s *Server) keepHint(w http.ResponseWriter, r *http.Request) {
 // dropHint clears the hint of a browser without a valid session, so the
 // sites stop asking for the account.
 func (s *Server) dropHint(w http.ResponseWriter, r *http.Request) {
-	if cookie(r, hintCookie) != "" {
-		clearCookie(w, hintCookie, "/", s.o.CookieDomain)
+	if cookie(r, s.names.hint) != "" {
+		clearCookie(w, s.names.hint, "/", s.o.CookieDomain)
 	}
 }
 
 func (s *Server) clearSession(w http.ResponseWriter) {
-	clearCookie(w, client.CookieName, "/", s.o.CookieDomain)
-	clearCookie(w, refreshCookie, refreshPath, "")
-	clearCookie(w, hintCookie, "/", s.o.CookieDomain)
+	clearCookie(w, s.names.session, "/", s.o.CookieDomain)
+	clearCookie(w, s.names.refresh, refreshPath, "")
+	clearCookie(w, s.names.hint, "/", s.o.CookieDomain)
 }
 
 // cookie returns the value of the cookie with exactly this name.
@@ -127,7 +129,7 @@ func cookie(r *http.Request, name string) string {
 // claims verifies the access token cookie. It returns the claims of an
 // expired token too, with client.ErrExpired.
 func (s *Server) claims(r *http.Request) (*client.Claims, error) {
-	raw := cookie(r, client.CookieName)
+	raw := cookie(r, s.names.session)
 	if raw == "" {
 		return nil, client.ErrInvalid
 	}
@@ -225,7 +227,7 @@ func (s *Server) refresh(r *http.Request) (auth.Tokens, error) {
 		return auth.Tokens{}, auth.ErrNoSession
 	}
 
-	return s.svc.Refresh(r.Context(), cookie(r, refreshCookie))
+	return s.svc.Refresh(r.Context(), cookie(r, s.names.refresh))
 }
 
 // refreshRedirect is GET /refresh?return=: a site sends a browser with an

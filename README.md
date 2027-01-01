@@ -2,8 +2,9 @@
 
 The accounts of keyforge.cards at
 [login.keyforge.cards](https://login.keyforge.cards), and the admin hub at
-[admin.keyforge.cards](https://admin.keyforge.cards). A Go service on Cloud
-Run.
+[admin.keyforge.cards](https://admin.keyforge.cards). The same service gives
+the accounts of mklv.tech at [login.mklv.tech](https://login.mklv.tech). A Go
+service on Cloud Run.
 
 - Sign in with Google, Discord, or an email link (Amazon SES).
 - One account for every keyforge.cards site. A site checks the access token
@@ -11,12 +12,15 @@ Run.
 - Account page: name, user name, card art avatar, sign-in methods, data
   export, sign out, sign out everywhere, and account delete. The user name
   is unique in any case. The public pages of the sites use it.
+- One pool of accounts for both domains, with a session for each domain. A
+  sign-in on one domain does not sign the person in on the other.
 - No third-party script, no consent banner. Accounts are for people 13 and
   over.
 
 The design and the reasons are in
-[docs/adr/0001](docs/adr/0001-go-login-with-own-sessions.md). The setup steps
-that need a person are in [docs/setup.md](docs/setup.md).
+[docs/adr/0001](docs/adr/0001-go-login-with-own-sessions.md), and in
+[docs/adr/0008](docs/adr/0008-a-second-domain-with-its-own-sessions.md) for
+the second domain. The setup steps that need a person are in [docs/setup.md](docs/setup.md).
 
 ## Routes
 
@@ -43,6 +47,9 @@ login.keyforge.cards:
 | `/api/*`                     | The JSON account API (see `internal/server/api.go`) |
 | `GET /health`                | Liveness                                            |
 | `GET /version`               | The deployed revision                               |
+
+login.mklv.tech has the same routes, without `/api/view`, `/api/extension/*`
+and `/api/me/settings`. Its account page is `login.mklv.tech/account`.
 
 admin.keyforge.cards: overview (accounts, sign-ins per provider per day, the
 site status panel), the page view counts of the sites (Traffic, ADR 0002),
@@ -79,6 +86,17 @@ A site needs no database and no secret. It needs the `client` package.
      there is no cookie. The Amasser extension uses it. `CrossOrigin` lets a
      Bearer request with no cookie through, because a browser never adds
      that header to a forged request.
+
+   A site on mklv.tech sets the domain. The client then uses
+   `login.mklv.tech` and the `mklv_session` cookie, and refuses a token of
+   keyforge.cards:
+
+   ```go
+   auth := client.New(client.Config{Domain: client.MklvTech})
+   ```
+
+   An account does not give access to a tool, because each person can make
+   one. Check a site role on each page of a private tool.
 
 3. Read the user in a handler:
 
@@ -131,7 +149,8 @@ A site needs no database and no secret. It needs the `client` package.
 
 8. Add the cookies to the privacy section of the site: `kf_session` (the
    sign-in, up to one year, renewed on each visit) and `kf_signed_in` (a
-   mark of the sign-in with no ID, for the account cache of the header).
+   mark of the sign-in with no ID, for the account cache of the header). On
+   mklv.tech they are `mklv_session` and `mklv_signed_in`.
 
 ### The Account dialog of the shared header
 
@@ -182,6 +201,11 @@ Environment: `BASE_URL`, `ADMIN_HOST`, `COOKIE_DOMAIN`, `RETURN_HOSTS`
 may post feedback), `SES_REGION`, `MAIL_FROM`, `SES_CONFIGURATION_SET`,
 `DATASET_URL`, `PORT` and `DEV=true` (localhost return URLs, host-only
 cookies, the hub also at `/admin`).
+
+Two more settings are for mklv.tech. `MKLV_BASE_URL=https://login.mklv.tech`
+turns the domain on. `MKLV_MAIL_FROM` is the sender of its sign-in email.
+Without it, the email form does not show on login.mklv.tech. Without both, the
+service serves only keyforge.cards.
 
 The service has no AWS key. For email, it gets a Google ID token of its
 service account from the Cloud Run metadata server, with the audience
@@ -273,6 +297,9 @@ Write `tmp/config.json` with `DATABASE_URL_TRANSACTION` and a
 ```sh
 DEV=true BASE_URL=http://localhost:8080 go run ./cmd/login -secrets tmp/config.json
 ```
+
+Add `MKLV_BASE_URL=http://mklv.localhost:8080` to serve mklv.tech too, at
+that URL.
 
 The store tests also run against Postgres when `LOGIN_TEST_DATABASE_URL` is
 set to that database.

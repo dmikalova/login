@@ -40,7 +40,7 @@ var (
 
 func (s *Server) accountPage(w http.ResponseWriter, r *http.Request) {
 	s.requireSession(w, r, func(c *client.Claims, _ store.Session) {
-		// With a cookie domain, the account page of that domain has every
+		// The account page of keyforge.cards has every
 		// setting of this page. The query keeps a notice or an error code.
 		if home := s.accountHome(); home != s.o.BaseURL+"/account" {
 			if r.URL.RawQuery != "" {
@@ -230,8 +230,8 @@ func (s *Server) accountDelete(w http.ResponseWriter, r *http.Request) {
 			Title:    "Account deleted",
 			Message:  "Your account and its data are deleted. You are signed out everywhere.",
 			Note:     pendingNote(pending),
-			Link:     "https://keyforge.cards",
-			LinkText: "Back to KF Cards",
+			Link:     s.brand.Home,
+			LinkText: "Back to " + s.brand.Name,
 		}, nil))
 	})
 }
@@ -253,7 +253,7 @@ func (s *Server) sendExport(w http.ResponseWriter, r *http.Request, userID strin
 	full := fullExport{Export: ex, Sites: s.siteSections(r.Context(), userID)}
 
 	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Content-Disposition", `attachment; filename="keyforge-account.json"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="`+s.brand.ExportFile+`"`)
 
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")

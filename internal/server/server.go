@@ -1,6 +1,7 @@
 // Package server holds the HTTP routes of the login service:
-// login.keyforge.cards (sign-in, account, API, JWKS, refresh) and
-// admin.keyforge.cards (the admin hub).
+// login.keyforge.cards (sign-in, account, API, JWKS, refresh),
+// admin.keyforge.cards (the admin hub), and the login host of each other
+// domain, such as login.mklv.tech (Domain).
 package server
 
 import (
@@ -74,11 +75,18 @@ type Options struct {
 	// Discord role sync on the admin hub (ADR 0007). Nil or a bot without
 	// a token turns the admin forms off.
 	DiscordBot *discordroles.API
+	// Domains are the other parent domains. The options above are those of
+	// keyforge.cards.
+	Domains []Domain
 }
 
 // Server serves the routes.
 type Server struct {
 	o        Options
+	domain   client.Domain
+	names    cookieNames
+	brand    *web.Brand
+	others   []*Server
 	svc      *auth.Service
 	verifier *client.Verifier
 	client   *client.Client
@@ -112,8 +120,8 @@ func New(o Options) *Server {
 
 	s := &Server{
 		o:             o,
+		brand:         web.KeyforgeCards,
 		svc:           o.Service,
-		provs:         map[string]oauth.Provider{},
 		log:           o.Log,
 		now:           o.Now,
 		startBucket:   ratelimit.NewBucket(6*time.Second, 10),
@@ -125,23 +133,12 @@ func New(o Options) *Server {
 		viewBucket:    ratelimit.NewBucket(time.Second, 120),
 	}
 
-	for _, p := range o.Providers {
-		s.provs[p.Name()] = p
-		s.order = append(s.order, p.Name())
-	}
-
 	var ks client.KeySource = client.StaticKeys{}
 	if o.Keys != nil {
 		ks = o.Keys
 	}
 
-	s.verifier = &client.Verifier{
-		Keys:     ks,
-		Issuer:   o.BaseURL,
-		Audience: client.DefaultAudience,
-		Now:      o.Now,
-	}
-	s.client = client.New(client.Config{LoginURL: o.BaseURL, Keys: ks, Now: o.Now})
+	s.bind(client.KeyforgeCards, ks)
 
 	if o.Ring != nil {
 		s.pow = &pow.Checker{Ring: o.Ring, Spent: o.Service.Store, Now: o.Now}
@@ -150,6 +147,10 @@ func New(o Options) *Server {
 	s.status = newStatusChecker(o.Sites, o.HTTP, o.Now)
 	s.previews = newPreviewChecker(o.HTTP)
 	s.visits = &visits.Keys{Store: o.Service.Store, Now: o.Now}
+
+	for _, d := range o.Domains {
+		s.others = append(s.others, s.forDomain(d, ks))
+	}
 
 	return s
 }
@@ -171,17 +172,24 @@ func (s *Server) Handler() http.Handler {
 		root.Handle("/admin/", http.StripPrefix("/admin", admin))
 	}
 
-	return ratelimit.Wrap(s.securityHeaders(root))
+	others := map[string]http.Handler{}
+	for _, d := range s.others {
+		others[hostOf(d.o.BaseURL)] = d.securityHeaders(d.loginRoutes())
+	}
+
+	return ratelimit.Wrap(byHost(others, s.securityHeaders(root)))
 }
 
 func (s *Server) loginRoutes() http.Handler {
 	mux := http.NewServeMux()
 	s.common(mux)
 
-	// The site joins the installed app of keyforge.cards, so the sign-in
-	// redirect stays in the app window. The route is public: no cookie.
-	if err := kfui.MountPWA(mux, kfui.Login); err != nil {
-		panic(err) // The registry holds the app.
+	if s.first() {
+		// The site joins the installed app of keyforge.cards, so the sign-in
+		// redirect stays in the app window. The route is public: no cookie.
+		if err := kfui.MountPWA(mux, kfui.Login); err != nil {
+			panic(err) // The registry holds the app.
+		}
 	}
 
 	mux.HandleFunc("GET /{$}", s.signInPage)
@@ -216,8 +224,8 @@ func (s *Server) loginRoutes() http.Handler {
 
 // common adds the routes that both hosts serve.
 func (s *Server) common(mux *http.ServeMux) {
-	mux.Handle("GET /static/", web.Files.Handler())
-	mux.Handle("GET /favicon.svg", web.Files.File(web.Site.Theme.DefaultFavicon()))
+	mux.Handle("GET /static/", s.brand.Site.Files.Handler())
+	mux.Handle("GET /favicon.svg", s.brand.Site.Files.File(s.brand.Site.Theme.DefaultFavicon()))
 	mux.Handle("GET /robots.txt", robots.Handler(robots.Policy(robots.App)))
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -227,9 +235,14 @@ func (s *Server) common(mux *http.ServeMux) {
 }
 
 // origins are the origins that may call the API and POST forms: the
-// return hosts, the login host and the admin host.
+// return hosts, the login host, and for the first domain the admin host.
 func (s *Server) origins() []string {
-	return append(s.o.Returns.Origins(), s.o.BaseURL, "https://"+s.o.AdminHost)
+	out := append(s.o.Returns.Origins(), s.o.BaseURL)
+	if s.first() {
+		out = append(out, "https://"+s.o.AdminHost)
+	}
+
+	return out
 }
 
 func (s *Server) securityHeaders(next http.Handler) http.Handler {
@@ -240,17 +253,22 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 		formTargets = append(formTargets, "http://localhost:*", "http://127.0.0.1:*")
 	}
 
-	// The keyforge-ui shell puts the theme script and the first-paint style
+	images := "img-src 'self' https://storage.googleapis.com"
+	if s.first() {
+		// The Previews page shows the live images of the sites.
+		images += " https://keyforge.cards https://*.keyforge.cards"
+	}
+
+	// The shell puts the theme script and the first-paint style
 	// sheets in each page. Their hashes allow them, with no unsafe-inline.
-	scripts, styles, err := web.Site.InlineHashes()
+	scripts, styles, err := s.brand.Site.InlineHashes()
 	if err != nil {
 		panic(err) // The head renders from fixed values.
 	}
 
 	csp := strings.Join([]string{
 		"default-src 'self'",
-		// The Previews page shows the live images of the sites.
-		"img-src 'self' https://storage.googleapis.com https://keyforge.cards https://*.keyforge.cards",
+		images,
 		strings.Join(append([]string{"style-src 'self'"}, styles...), " "),
 		"style-src-attr 'unsafe-inline'",
 		strings.Join(append([]string{"script-src 'self'"}, scripts...), " "),
@@ -295,7 +313,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, c te
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 
-	if err := c.Render(r.Context(), w); err != nil {
+	if err := c.Render(web.WithBrand(r.Context(), s.brand), w); err != nil {
 		s.log.Error("render a page", "error", err)
 	}
 }
