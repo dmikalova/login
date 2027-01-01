@@ -1,7 +1,7 @@
 // Package server holds the HTTP routes of the login service:
 // login.keyforge.cards (sign-in, account, API, JWKS, refresh),
-// admin.keyforge.cards (the admin hub), and the login host of each other
-// domain, such as login.mklv.tech (Domain).
+// admin.keyforge.cards (the admin hub), and the login host and the admin hub
+// of each other domain, such as login.mklv.tech and admin.mklv.tech (Domain).
 package server
 
 import (
@@ -174,7 +174,19 @@ func (s *Server) Handler() http.Handler {
 
 	others := map[string]http.Handler{}
 	for _, d := range s.others {
-		others[hostOf(d.o.BaseURL)] = d.securityHeaders(d.loginRoutes())
+		routes := http.NewServeMux()
+		routes.Handle("/", d.loginRoutes())
+
+		if d.hubOn() {
+			hub := d.adminRoutes()
+			others[d.o.AdminHost] = d.securityHeaders(hub)
+
+			if d.o.Dev {
+				routes.Handle("/admin/", http.StripPrefix("/admin", hub))
+			}
+		}
+
+		others[hostOf(d.o.BaseURL)] = d.securityHeaders(routes)
 	}
 
 	return ratelimit.Wrap(byHost(others, s.securityHeaders(root)))
@@ -237,10 +249,10 @@ func (s *Server) common(mux *http.ServeMux) {
 }
 
 // origins are the origins that may call the API and POST forms: the
-// return hosts, the login host, and for the first domain the admin host.
+// return hosts, the login host, and the admin host of the same domain.
 func (s *Server) origins() []string {
 	out := append(s.o.Returns.Origins(), s.o.BaseURL)
-	if s.first() {
+	if s.hubOn() {
 		out = append(out, "https://"+s.o.AdminHost)
 	}
 
@@ -274,7 +286,8 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 		strings.Join(append([]string{"style-src 'self'"}, styles...), " "),
 		"style-src-attr 'unsafe-inline'",
 		strings.Join(append([]string{"script-src 'self'"}, scripts...), " "),
-		"connect-src 'self'",
+		// The header of the admin hub asks the login host for the account.
+		"connect-src 'self' " + s.o.BaseURL,
 		"font-src 'self' https://storage.googleapis.com",
 		"form-action " + strings.Join(formTargets, " "),
 		"frame-ancestors 'none'",

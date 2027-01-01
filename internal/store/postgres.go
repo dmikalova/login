@@ -941,6 +941,26 @@ func (p *Postgres) RecentAudit(ctx context.Context, limit int) ([]AuditEntry, er
 	return pgx.CollectRows(rows, scanAudit)
 }
 
+// DomainAudit implements Store.
+func (p *Postgres) DomainAudit(
+	ctx context.Context,
+	domain string,
+	limit int,
+) ([]AuditEntry, error) {
+	rows, err := p.pool.Query(
+		ctx,
+		`SELECT `+auditCols+` FROM login.audit_log
+		WHERE COALESCE(detail->>'`+AuditDomain+`', '') = $1 ORDER BY id DESC LIMIT $2`,
+		domain,
+		limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	return pgx.CollectRows(rows, scanAudit)
+}
+
 // CountEvent implements Store.
 func (p *Postgres) CountEvent(ctx context.Context, day time.Time, provider, kind string) error {
 	_, err := p.pool.Exec(ctx,

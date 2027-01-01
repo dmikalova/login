@@ -25,6 +25,11 @@ type Domain struct {
 	// EmailOn turns the email form on.
 	EmailOn bool
 	BaseURL string
+	// AdminHost is the host of the admin hub of the domain. Empty turns the
+	// hub off.
+	AdminHost string
+	// Sites are the sites of the status panel of the hub.
+	Sites []Site
 	// CookieDomain is empty in dev.
 	CookieDomain string
 	Returns      Returns
@@ -80,18 +85,22 @@ func (s *Server) forDomain(d Domain, ks client.KeySource) *Server {
 	t.brand = d.Brand
 	t.o.Service, t.o.Providers, t.o.EmailOn = d.Service, d.Providers, d.EmailOn
 	t.o.BaseURL, t.o.CookieDomain, t.o.Returns = d.BaseURL, d.CookieDomain, d.Returns
-	t.o.Domains = nil
+	t.o.AdminHost, t.o.Sites, t.o.Domains = d.AdminHost, d.Sites, nil
+	t.status = newStatusChecker(d.Sites, t.o.HTTP, t.o.Now)
 	t.bind(d.Name, ks)
 
 	return &t
 }
 
 // first reports whether the server has the first domain, keyforge.cards. It
-// alone has the admin hub, the page view counter, the Amasser extension, the
+// alone has the inbox and its hooks, the Discord role sync, the page view counter, the Amasser extension, the
 // saved settings and the installed app.
 func (s *Server) first() bool { return s.domain == client.KeyforgeCards }
 
-// byHost serves each login host of hosts, and every other host with rest. A
+// hubOn reports whether the domain has an admin hub.
+func (s *Server) hubOn() bool { return s.o.AdminHost != "" }
+
+// byHost serves each host of hosts, and every other host with rest. A
 // Host header only picks one of these fixed handlers. It never goes into a
 // URL.
 func byHost(hosts map[string]http.Handler, rest http.Handler) http.Handler {

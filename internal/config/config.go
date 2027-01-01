@@ -274,6 +274,10 @@ func (c Config) Missing() []string {
 		out = append(out, "MKLV_MAIL_FROM: email sign-in is off on mklv.tech")
 	}
 
+	if c.Mklv != nil && c.Mklv.AdminHost == "" {
+		out = append(out, "MKLV_ADMIN_HOST: the admin hub of mklv.tech is off")
+	}
+
 	if !c.InboxReady() {
 		out = append(out, "SNS_TOPIC_ARNS: the support email does not reach the inbox")
 	}

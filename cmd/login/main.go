@@ -1,7 +1,7 @@
 // Command login serves the accounts of keyforge.cards and mklv.tech: sign-in
 // with Google, Discord or an email link at the login host of each domain, the
-// access token keys (JWKS) for the sites, and the admin hub at
-// admin.keyforge.cards.
+// access token keys (JWKS) for the sites, and the admin hub of each domain at
+// admin.keyforge.cards and admin.mklv.tech.
 package main
 
 import (
@@ -268,6 +268,11 @@ func addMklv(cfg config.Config, svc *auth.Service, opts *server.Options) error {
 		m = ses
 	}
 
+	brand := web.MklvTech
+	if d.AdminHost != "" {
+		brand = web.MklvTechWithHub(hubURL(cfg, d.AdminHost, d.BaseURL) + "/")
+	}
+
 	name := string(d.Name)
 	opts.Domains = append(opts.Domains, server.Domain{
 		Name: d.Name,
@@ -283,6 +288,8 @@ func addMklv(cfg config.Config, svc *auth.Service, opts *server.Options) error {
 		Providers:    providers(cfg, d.BaseURL),
 		EmailOn:      m != nil,
 		BaseURL:      d.BaseURL,
+		AdminHost:    d.AdminHost,
+		Sites:        server.MklvSites,
 		CookieDomain: d.CookieDomain,
 		Returns: server.Returns{
 			Hosts: d.ReturnHosts,
@@ -291,10 +298,20 @@ func addMklv(cfg config.Config, svc *auth.Service, opts *server.Options) error {
 			// with no return URL must end where a person can sign out.
 			Default: d.BaseURL + "/account",
 		},
-		Brand: web.MklvTech,
+		Brand: brand,
 	})
 
 	return nil
+}
+
+// hubURL returns the URL of an admin hub: its host, or the path on the login
+// host in dev, where a cookie has one host only.
+func hubURL(cfg config.Config, adminHost, baseURL string) string {
+	if cfg.Dev {
+		return baseURL + "/admin"
+	}
+
+	return "https://" + adminHost
 }
 
 func serve(ctx context.Context, port string, h http.Handler, log *slog.Logger) error {
@@ -331,12 +348,12 @@ func setupInbox(
 	opts *server.Options,
 	log *slog.Logger,
 ) *inbox.Inbox {
-	adminURL := "https://" + cfg.AdminHost
-	if cfg.Dev {
-		adminURL = cfg.BaseURL + "/admin"
-	}
-
-	box := inbox.New(db, cfg.InboxWebhookURL, adminURL+"/inbox/", log)
+	box := inbox.New(
+		db,
+		cfg.InboxWebhookURL,
+		hubURL(cfg, cfg.AdminHost, cfg.BaseURL)+"/inbox/",
+		log,
+	)
 
 	if cfg.InboxReady() {
 		v := &sns.Verifier{Topics: cfg.SNSTopicARNs}

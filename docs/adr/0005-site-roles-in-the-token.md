@@ -23,7 +23,8 @@ them offline with the client package.**
 - The Roles page of the admin hub lists each role and its users. An admin
   adds a user by user ID, email or user name, and removes a user. The Users
   page also shows the roles of a user as checkboxes. Both ignore a role that
-  is not in the list.
+  is not in the list. Each domain has its own admin hub with its own roles
+  (ADR 0008).
 - The roles are the `roles` column (`text[]`) of `login.users`. Only
   `Store.SetRoles` changes them. A profile update keeps them.
 - The access token has the claim `rol` with the roles. A role change reaches

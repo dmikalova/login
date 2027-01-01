@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/mail"
 	"slices"
 	"strings"
@@ -80,7 +81,8 @@ type Config struct {
 	Product Product
 	// HashTag goes after the hash of each refresh and email token in the
 	// store. A token of one domain is then unknown on another domain. The
-	// first domain has no tag, so its stored hashes stay valid.
+	// first domain has no tag, so its stored hashes stay valid. The tag also
+	// marks the audit entries of the domain.
 	HashTag string
 	// Admins are the user IDs of the admins.
 	Admins []string
@@ -474,15 +476,21 @@ func (s *Service) LogoutAll(ctx context.Context, userID string) error {
 }
 
 func (s *Service) audit(ctx context.Context, e store.AuditEntry) {
-	e.At = s.now()
-	if err := s.Store.Audit(ctx, e); err != nil {
+	if err := s.Audit(ctx, e); err != nil {
 		s.log().Error("write the audit log", "action", e.Action, "error", err)
 	}
 }
 
-// Audit writes an audit entry and returns its error.
+// Audit writes an audit entry of the domain and returns its error.
 func (s *Service) Audit(ctx context.Context, e store.AuditEntry) error {
 	e.At = s.now()
+
+	if s.Config.HashTag != "" {
+		detail := map[string]string{}
+		maps.Copy(detail, e.Detail)
+		detail[store.AuditDomain] = s.Config.HashTag
+		e.Detail = detail
+	}
 
 	return s.Store.Audit(ctx, e)
 }

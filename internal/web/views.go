@@ -24,6 +24,8 @@ type Me struct {
 	Username string
 	Avatar   *client.Avatar
 	Admin    bool
+	// AccountURL is the account page. Default: /account on the same host.
+	AccountURL string
 }
 
 // ProviderButton is one sign-in provider on a page.
@@ -129,12 +131,17 @@ func (m *Me) reader() *layout.Reader {
 		return nil
 	}
 
+	account := m.AccountURL
+	if account == "" {
+		account = "/account"
+	}
+
 	return &layout.Reader{
 		SignedIn:   true,
 		Name:       m.Name,
 		Image:      m.Avatar.ImageURL(),
 		Style:      m.Avatar.ImageStyle(),
 		Admin:      m.Admin,
-		AccountURL: "/account",
+		AccountURL: account,
 	}
 }

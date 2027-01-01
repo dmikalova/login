@@ -55,7 +55,7 @@ func adminPendingNote(origins []string) string {
 	}
 
 	return "The delete on " + hosts(origins) +
-		" is pending. The service tries again automatically, and the inbox gets an alert if it keeps failing."
+		" is pending. The service tries again automatically, and the inbox of keyforge.cards gets an alert if it keeps failing."
 }
 
 // hosts lists the hosts of origins.

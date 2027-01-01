@@ -63,6 +63,51 @@ func TestMklvBaseURLErrors(t *testing.T) {
 	}
 }
 
+// TestMklvHub checks that the admin hub of mklv.tech is off without its host,
+// and that login.mklv.tech trusts the host only while the hub is on.
+func TestMklvHub(t *testing.T) {
+	t.Setenv("MKLV_ADMIN_HOST", MklvAdminHost)
+
+	if cfg, err := Load(write(t, minimal)); err != nil || cfg.Mklv != nil {
+		t.Errorf("the hub without its domain: %v %+v", err, cfg.Mklv)
+	}
+
+	t.Setenv("MKLV_BASE_URL", "https://login.mklv.tech")
+
+	for host, on := range map[string]bool{"": false, "Admin.mklv.tech": true} {
+		t.Setenv("MKLV_ADMIN_HOST", host)
+
+		cfg, err := Load(write(t, minimal))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if got := cfg.Mklv.AdminHost == MklvAdminHost; got != on {
+			t.Errorf("%q: the hub host is %q", host, cfg.Mklv.AdminHost)
+		}
+
+		if got := slices.Contains(cfg.Mklv.ReturnHosts, MklvAdminHost); got != on {
+			t.Errorf("%q: a return host %v, want %v", host, got, on)
+		}
+
+		if cfg.AdminHost != DefaultAdminHost ||
+			slices.Contains(cfg.ReturnHosts, MklvAdminHost) {
+			t.Errorf("%q: keyforge.cards changed", host)
+		}
+	}
+
+	for _, bad := range []string{
+		"https://admin.mklv.tech", "admin.mklv.tech:443", "admin.keyforge.cards",
+		"login.mklv.tech", "login.keyforge.cards", "tasks.mklv.tech", "evil.example",
+	} {
+		t.Setenv("MKLV_ADMIN_HOST", bad)
+
+		if _, err := Load(write(t, minimal)); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+}
+
 func TestMklvDev(t *testing.T) {
 	t.Setenv("DEV", "true")
 	t.Setenv("BASE_URL", "http://localhost:8080")

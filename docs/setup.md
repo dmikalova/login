@@ -156,5 +156,12 @@ Discord buttons on login.mklv.tech show an error of the provider.
    `gcp/apps/login`. Ask for a link at `https://login.mklv.tech` and open it.
    The email must name mklv.tech, and the link must go to login.mklv.tech.
 
-To turn mklv.tech off, remove `MKLV_BASE_URL`. The sessions of keyforge.cards
+8. **Turn on the admin hub.** Deploy the login code first. Then push the commit
+   that adds admin.mklv.tech to `gcp/apps/login`. It makes the domain mapping
+   and the DNS record, and sets `MKLV_ADMIN_HOST`. Wait for the certificate.
+   Then `https://admin.mklv.tech/health` answers `ok`. Open
+   `https://admin.mklv.tech` and sign in on login.mklv.tech. Give the role
+   `tasks-user` there. The hub of keyforge.cards does not have it.
+
+To turn only the hub off, remove `MKLV_ADMIN_HOST`. To turn mklv.tech off, remove `MKLV_BASE_URL`. The sessions of keyforge.cards
 stay.

@@ -576,6 +576,48 @@ func TestKeysAuditCounts(t *testing.T) {
 	}
 }
 
+func TestDomainAudit(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+
+			for _, e := range []AuditEntry{
+				{Action: "a"},
+				{Action: "b", Detail: map[string]string{AuditDomain: "mklv.tech"}},
+				{Action: "c", Detail: map[string]string{"why": "request"}},
+				{Action: "d", Detail: map[string]string{AuditDomain: "mklv.tech"}},
+			} {
+				e.At = t0
+				if err := s.Audit(ctx, e); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			for _, test := range []struct {
+				domain string
+				limit  int
+				want   string
+			}{
+				{"", 10, "ca"}, {"mklv.tech", 10, "db"}, {"mklv.tech", 1, "d"}, {"other", 10, ""},
+			} {
+				got, err := s.DomainAudit(ctx, test.domain, test.limit)
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				actions := ""
+				for _, e := range got {
+					actions += e.Action
+				}
+
+				if actions != test.want {
+					t.Errorf("%q: %q, want %q", test.domain, actions, test.want)
+				}
+			}
+		})
+	}
+}
+
 func TestPageViews(t *testing.T) {
 	for name, s := range stores(t) {
 		t.Run(name, func(t *testing.T) {

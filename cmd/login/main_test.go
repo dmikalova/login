@@ -92,3 +92,25 @@ func TestMklvRedirectURI(t *testing.T) {
 		t.Errorf("email with a sender: %v", err)
 	}
 }
+
+// TestMklvHubLink checks that the menu of login.mklv.tech links to the hub only
+// while the hub is on.
+func TestMklvHubLink(t *testing.T) {
+	t.Setenv("MKLV_BASE_URL", "https://login.mklv.tech")
+
+	for host, want := range map[string]string{
+		"": "", "admin.mklv.tech": "https://admin.mklv.tech/",
+	} {
+		t.Setenv("MKLV_ADMIN_HOST", host)
+
+		var opts server.Options
+		if err := addMklv(load(t), &auth.Service{}, &opts); err != nil {
+			t.Fatal(err)
+		}
+
+		d := opts.Domains[0]
+		if got := d.Brand.Site.Account.Admin; got != want || d.AdminHost != host {
+			t.Errorf("%q: link %q, hub %q", host, got, d.AdminHost)
+		}
+	}
+}

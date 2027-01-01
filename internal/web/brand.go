@@ -29,9 +29,14 @@ type Brand struct {
 	UsernameHelp string
 	ExportHelp   string
 	DeleteHelp   string
+	// RolesHelp is a text of the roles page of the admin hub.
+	RolesHelp string
+	// KeyforgeHub shows the sections of the admin hub whose data is only of
+	// keyforge.cards.
+	KeyforgeHub bool
 }
 
-// KeyforgeCards is the brand of login.keyforge.cards and of the admin hub.
+// KeyforgeCards is the brand of login.keyforge.cards and admin.keyforge.cards.
 var KeyforgeCards = &Brand{
 	Site:       Site,
 	Name:       "KF Cards",
@@ -44,12 +49,15 @@ var KeyforgeCards = &Brand{
 		"your deck data on decks.keyforge.cards.",
 	DeleteHelp: "This deletes your account and its data at once, with the data that the sites " +
 		"keep for your account, such as your deck data. It signs you out everywhere. You cannot undo it.",
+	RolesHelp: "A site role gives a user rights on every KF Cards site that checks it. " +
+		"A change reaches the user within 15 minutes.",
+	KeyforgeHub: true,
 }
 
-// MklvTech is the brand of login.mklv.tech. Its account is the same account
+// MklvTech is the brand of login.mklv.tech and admin.mklv.tech. Its account is the same account
 // as on keyforge.cards, so the texts with an effect there name that domain.
 var MklvTech = &Brand{
-	Site:       mklvSite(),
+	Site:       mklvSite(""),
 	Name:       "mklv.tech",
 	Title:      "Login to mklv.tech",
 	Home:       "https://mklv.tech",
@@ -61,6 +69,17 @@ var MklvTech = &Brand{
 	DeleteHelp: "This account is also your keyforge.cards account. This deletes the account and " +
 		"its data at once, with the data that the sites of both domains keep for it. It signs " +
 		"you out everywhere. You cannot undo it.",
+	RolesHelp: "A site role gives a user access to a mklv.tech site. An admin has each role " +
+		"without an entry here. A change reaches the user within 15 minutes.",
+}
+
+// MklvTechWithHub returns MklvTech with a link to its admin hub in the menu
+// of an admin.
+func MklvTechWithHub(hubURL string) *Brand {
+	b := *MklvTech
+	b.Site = mklvSite(hubURL)
+
+	return &b
 }
 
 type brandKey struct{}
@@ -81,8 +100,9 @@ func brandOf(ctx context.Context) *Brand {
 
 // mklvSite is the frame of the mklv.tech pages. It has the default themes and
 // mark of mklv-ui and the theme cookie of the mklv.tech tools, so a theme
-// choice is the same there.
-func mklvSite() *layout.Site {
+// choice is the same there. The menu of an admin links to hubURL, if it is not
+// empty.
+func mklvSite(hubURL string) *layout.Site {
 	const domain = client.MklvTech
 
 	bundle, err := theme.NewBundle(theme.Config{
@@ -109,6 +129,7 @@ func mklvSite() *layout.Site {
 			Me:      login + "/api/me",
 			Refresh: login + "/refresh",
 			SignIn:  login + "/?return=",
+			Admin:   hubURL,
 			SignOut: login + "/api/logout",
 			Hint:    domain.SignedInCookie(),
 		},

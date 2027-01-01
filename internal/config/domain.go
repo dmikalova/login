@@ -3,14 +3,18 @@ package config
 import (
 	"errors"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/dmikalova/login/client"
 )
 
+// MklvAdminHost is the production host of the admin hub of mklv.tech.
+const MklvAdminHost = "admin.mklv.tech"
+
 // MklvReturnHosts are the hosts that a return URL of login.mklv.tech may
 // name. The match is exact, as in DefaultReturnHosts. A host is in one of
-// the two lists only.
+// the two lists only. The host of the admin hub is added when the hub is on.
 var MklvReturnHosts = []string{
 	"mklv.tech",
 	"tasks.mklv.tech",
@@ -24,15 +28,18 @@ type Domain struct {
 	BaseURL string
 	// CookieDomain is empty in dev.
 	CookieDomain string
-	ReturnHosts  []string
+	// AdminHost is the host of the admin hub of the domain. Empty turns the
+	// hub off.
+	AdminHost   string
+	ReturnHosts []string
 	// MailFrom is the sender of the sign-in email. Empty turns the email
 	// sign-in off on the domain: an email from the other domain would name
 	// the wrong site.
 	MailFrom string
 }
 
-// mklvDomain reads the settings of mklv.tech: MKLV_BASE_URL and
-// MKLV_MAIL_FROM. Without MKLV_BASE_URL the domain is off, and it returns
+// mklvDomain reads the settings of mklv.tech: MKLV_BASE_URL, MKLV_ADMIN_HOST
+// and MKLV_MAIL_FROM. Without MKLV_BASE_URL the domain is off, and it returns
 // nil.
 func mklvDomain(dev bool) *Domain {
 	base := strings.TrimRight(env("MKLV_BASE_URL", ""), "/")
@@ -40,11 +47,20 @@ func mklvDomain(dev bool) *Domain {
 		return nil
 	}
 
+	hub := strings.ToLower(env("MKLV_ADMIN_HOST", ""))
+
+	// The login host trusts the host of the hub only while the hub is on.
+	hosts := MklvReturnHosts
+	if hub != "" {
+		hosts = slices.Concat(hosts, []string{hub})
+	}
+
 	d := &Domain{
 		Name:         client.MklvTech,
 		BaseURL:      base,
 		CookieDomain: string(client.MklvTech),
-		ReturnHosts:  MklvReturnHosts,
+		AdminHost:    hub,
+		ReturnHosts:  hosts,
 		MailFrom:     env("MKLV_MAIL_FROM", ""),
 	}
 	if dev {
@@ -54,7 +70,7 @@ func mklvDomain(dev bool) *Domain {
 	return d
 }
 
-// validateMklv checks the login host of mklv.tech. A host of another domain
+// validateMklv checks the hosts of mklv.tech. A host of another domain
 // cannot set its cookies, and the host of another route would hide it.
 func (c Config) validateMklv() error {
 	if c.Mklv == nil {
@@ -71,6 +87,28 @@ func (c Config) validateMklv() error {
 
 	if host := hostname(c.Mklv.BaseURL); host == hostname(c.BaseURL) || host == c.AdminHost {
 		return errors.New("MKLV_BASE_URL is the host of another route")
+	}
+
+	return c.validateMklvHub()
+}
+
+// validateMklvHub checks the host of the admin hub of mklv.tech, if it is on.
+func (c Config) validateMklvHub() error {
+	hub := c.Mklv.AdminHost
+	if hub == "" {
+		return nil
+	}
+
+	if hostname("https://"+hub) != hub {
+		return errors.New("MKLV_ADMIN_HOST is not a host name")
+	}
+
+	if !c.Dev && hub != MklvAdminHost {
+		return errors.New("MKLV_ADMIN_HOST is not " + MklvAdminHost)
+	}
+
+	if hub == hostname(c.BaseURL) || hub == c.AdminHost || hub == hostname(c.Mklv.BaseURL) {
+		return errors.New("MKLV_ADMIN_HOST is the host of another route")
 	}
 
 	return nil

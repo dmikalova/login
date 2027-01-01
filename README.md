@@ -3,8 +3,9 @@
 The accounts of keyforge.cards at
 [login.keyforge.cards](https://login.keyforge.cards), and the admin hub at
 [admin.keyforge.cards](https://admin.keyforge.cards). The same service gives
-the accounts of mklv.tech at [login.mklv.tech](https://login.mklv.tech). A Go
-service on Cloud Run.
+the accounts of mklv.tech at [login.mklv.tech](https://login.mklv.tech), and
+its admin hub at [admin.mklv.tech](https://admin.mklv.tech). A Go service on
+Cloud Run.
 
 - Sign in with Google, Discord, or an email link (Amazon SES).
 - One account for every keyforge.cards site. A site checks the access token
@@ -57,6 +58,12 @@ user lookup with export and delete, the site roles and the Discord role sync (Ro
 ADR 0007), the audit log, the link previews and
 tiles of each site, and the house themes in dark and light.
 Each site keeps its own feedback on its own `/admin` pages.
+
+admin.mklv.tech has the same guards and only the data of mklv.tech: overview
+(accounts and the status of its sites), user lookup with export and delete, the
+site roles of mklv.tech, and the audit log of its domain (ADR 0008). A hub does
+not take a session of the other domain. The accounts are shared, so an export or
+a delete on one hub is for the whole account.
 
 ## Use login on a site
 
@@ -206,10 +213,13 @@ may post feedback), `SES_REGION`, `MAIL_FROM`, `SES_CONFIGURATION_SET`,
 `DATASET_URL`, `PORT` and `DEV=true` (localhost return URLs, host-only
 cookies, the hub also at `/admin`).
 
-Two more settings are for mklv.tech. `MKLV_BASE_URL=https://login.mklv.tech`
-turns the domain on. `MKLV_MAIL_FROM` is the sender of its sign-in email.
-Without it, the email form does not show on login.mklv.tech. Without both, the
-service serves only keyforge.cards.
+Three more settings are for mklv.tech:
+
+- `MKLV_BASE_URL=https://login.mklv.tech` turns the domain on. Without it, the
+  service serves only keyforge.cards.
+- `MKLV_ADMIN_HOST=admin.mklv.tech` turns the admin hub of the domain on.
+- `MKLV_MAIL_FROM` is the sender of its sign-in email. Without it, the email
+  form does not show on login.mklv.tech.
 
 The service has no AWS key. For email, it gets a Google ID token of its
 service account from the Cloud Run metadata server, with the audience
@@ -303,7 +313,8 @@ DEV=true BASE_URL=http://localhost:8080 go run ./cmd/login -secrets tmp/config.j
 ```
 
 Add `MKLV_BASE_URL=http://mklv.localhost:8080` to serve mklv.tech too, at
-that URL.
+that URL. Add `MKLV_ADMIN_HOST=admin.mklv.localhost` to serve its hub at
+`http://mklv.localhost:8080/admin/`.
 
 The store tests also run against Postgres when `LOGIN_TEST_DATABASE_URL` is
 set to that database.

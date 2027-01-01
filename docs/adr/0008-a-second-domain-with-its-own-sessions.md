@@ -33,9 +33,40 @@ rate limits and OAuth clients. These parts are different:
 | Redirect URIs and email links          | On its login host           | On its login host         |
 | Sender of the email, and the page text | keyforge.cards              | mklv.tech                 |
 | Account page                           | `keyforge.cards/account`    | `login.mklv.tech/account` |
+| Admin hub                              | `admin.keyforge.cards`      | `admin.mklv.tech`         |
 
-The admin hub, the page view counter, the Amasser extension, the saved
-settings and the installed app stay on keyforge.cards only.
+The page view counter, the Amasser extension, the saved settings and the
+installed app stay on keyforge.cards only.
+
+### The admin hubs
+
+Each domain has its own admin hub. A hub shows and changes only the data of
+its domain. The two hubs use the same code and the same guards: the admin
+list, a sign-in in the last 15 minutes, a live session in the store, the exact
+origin of the hub, and the audit log. A hub takes only a session of its
+domain, and the step-up goes to the login host of its domain.
+
+| Section             | keyforge.cards | mklv.tech    | Why                                                 |
+| ------------------- | -------------- | ------------ | --------------------------------------------------- |
+| Overview            | Yes            | Yes          | The number of accounts, and the sites of the domain |
+| Sign-ins per day    | Yes            | No           | A count has no domain. It includes both domains     |
+| Users               | Yes            | Yes          | The accounts are shared                             |
+| Roles               | Codex roles    | `tasks-user` | `client.Domain.Roles` gives the roles of a domain   |
+| Discord role sync   | Yes            | No           | A Discord role gives only roles of keyforge.cards   |
+| Audit log           | Yes            | Yes          | An entry of mklv.tech has `"domain"` in its detail  |
+| Inbox and its hooks | Yes            | No           | All the senders are sites of keyforge.cards         |
+| Traffic             | Yes            | No           | The counter counts only the sites of keyforge.cards |
+| Previews and themes | Yes            | No           | They come from keyforge-ui                          |
+
+- A hub ignores or refuses a role of the other domain. A save of the roles of
+  a user keeps the stored roles of the other domain.
+- Both hubs list the same users. An export or a delete on one hub is for the
+  whole account, on both domains. The page says so next to the buttons.
+- An audit entry from before this change has no domain. It shows on the hub of
+  keyforge.cards.
+- While the hub of mklv.tech is off, the hub of keyforge.cards lists the audit
+  entries of both domains. No hub gives the roles of mklv.tech then. An admin
+  has them without a hub.
 
 ### How the domains stay apart
 
@@ -79,7 +110,7 @@ settings and the installed app stay on keyforge.cards only.
 - Each person can make an account, because the pool is shared. An account gives
   no access on mklv.tech.
 - Each site on mklv.tech has a site role (ADR 0005). The first one is
-  `tasks-user`. An admin gives it on the admin hub.
+  `tasks-user`. An admin gives it on `admin.mklv.tech`.
 - `client.RequireRole` refuses a user without the role. A navigation goes to
   `login.mklv.tech/no-access`, where the user can sign out. Another request
   gets 403.
@@ -94,6 +125,8 @@ settings and the installed app stay on keyforge.cards only.
 
 - `MKLV_BASE_URL` turns the domain on. Without it, the service does what it
   did before this ADR.
+- `MKLV_ADMIN_HOST` turns the admin hub of mklv.tech on. Without it, the host is
+  not served, and login.mklv.tech does not trust it.
 - `MKLV_MAIL_FROM` turns the email sign-in on for mklv.tech. Without it, the
   email form does not show there. An email from `mail.keyforge.cards` would
   name the wrong site.
@@ -119,7 +152,10 @@ deploy or a rollback signs nobody out of keyforge.cards.
 - The Google and Discord consent pages show the name keyforge.cards, also for
   a sign-in on mklv.tech. A second client can change that later, because the
   user IDs of Google and Discord are the same for each client.
-- The data export does not show the domain of a session.
+- The data export and the session count on a hub do not show the domain of a
+  session.
+- A site that joins mklv.tech and keeps account data, feedback or page views
+  needs a decision about the hub that shows them.
 - The access token on mklv.tech has the admin flag and all the site roles. A
   site on mklv.tech must put each page behind its own role.
 - The saved theme of keyforge.cards does not apply on mklv.tech. That domain

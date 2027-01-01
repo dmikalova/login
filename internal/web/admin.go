@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -16,8 +17,9 @@ import (
 
 // SiteStatus is the state of one site for the status panel.
 type SiteStatus struct {
-	Name  string
-	URL   string
+	Name string
+	URL  string
+	// Admin is the URL of the admin pages, or "" for none.
 	Admin string
 	// Healthy is true when /health answered 200.
 	Healthy bool
@@ -114,7 +116,7 @@ type AuditRow struct {
 // AdminView is a page of the admin hub.
 type AdminView struct {
 	Me *Me
-	// Base is the path prefix of the hub: "" on admin.keyforge.cards.
+	// Base is the path prefix of the hub: "" on the admin host.
 	Base    string
 	Section string
 	Notice  string
@@ -128,8 +130,9 @@ type AdminView struct {
 	Users []AdminUser
 
 	Roles []RoleGroup
-	// Discord is the Discord role sync of the roles page (ADR 0007).
-	Discord DiscordSync
+	// Discord is the Discord role sync of the roles page (ADR 0007), or nil
+	// on a hub without it.
+	Discord *DiscordSync
 
 	Audit []AuditRow
 
@@ -150,6 +153,11 @@ type AdminView struct {
 	Inbox     []InboxRow
 	// Item is the inbox item of the item page, or nil for the list.
 	Item *InboxRow
+}
+
+// siteAdmins reports whether a site of the status panel has admin pages.
+func (v AdminView) siteAdmins() bool {
+	return slices.ContainsFunc(v.Sites, func(s SiteStatus) bool { return s.Admin != "" })
 }
 
 // maxVisitors is the most visitors of a day of the report, for the bars.
@@ -348,21 +356,29 @@ func (f Field) IsLink() bool {
 	return err == nil && u.Scheme == "https" && u.Host != "" && !strings.ContainsAny(f.Value, " \n")
 }
 
-// adminNav is the side navigation of the admin sections. The inbox link
-// counts the open items.
-func adminNav(v AdminView) layout.SideNav {
+// adminNav is the side navigation of the admin sections of a brand. The
+// inbox link counts the open items.
+func adminNav(b *Brand, v AdminView) layout.SideNav {
 	n := layout.SideNav{Label: "Admin"}
 
-	for _, t := range []struct{ section, label string }{
-		{"", "Overview"},
-		{"inbox", "Inbox"},
-		{"traffic", "Traffic"},
-		{"users", "Users"},
-		{"roles", "Roles"},
-		{"audit", "Audit log"},
-		{"previews", "Previews"},
-		{"themes", "Themes"},
+	for _, t := range []struct {
+		section, label string
+		// keyforge marks a section whose data is only of keyforge.cards.
+		keyforge bool
+	}{
+		{"", "Overview", false},
+		{"inbox", "Inbox", true},
+		{"traffic", "Traffic", true},
+		{"users", "Users", false},
+		{"roles", "Roles", false},
+		{"audit", "Audit log", false},
+		{"previews", "Previews", true},
+		{"themes", "Themes", true},
 	} {
+		if t.keyforge && !b.KeyforgeHub {
+			continue
+		}
+
 		l := layout.NavLink{
 			Href: v.Base + "/" + t.section, Label: t.label, Current: v.Section == t.section,
 		}

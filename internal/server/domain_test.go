@@ -26,26 +26,30 @@ const mklvBase = "https://login.mklv.tech"
 func newDomainHarness(t *testing.T) *harness {
 	t.Helper()
 
-	return newHarnessWith(t, func(o *Options) {
-		o.Domains = []Domain{{
-			Name: client.MklvTech,
-			Service: o.Service.ForDomain(auth.Config{
-				Issuer:   mklvBase,
-				Audience: client.MklvTech.Audience(),
-				Product:  auth.Product{Name: "mklv.tech", Signature: "mklv.tech"},
-				HashTag:  "mklv.tech",
-			}, o.Service.Mailer),
-			Providers:    o.Providers,
-			EmailOn:      true,
-			BaseURL:      mklvBase,
-			CookieDomain: "mklv.tech",
-			Returns: Returns{
-				Hosts:   []string{"mklv.tech", "tasks.mklv.tech", "login.mklv.tech"},
-				Default: "https://mklv.tech/",
-			},
-			Brand: web.MklvTech,
-		}}
-	})
+	return newHarnessWith(t, secondDomain)
+}
+
+// secondDomain turns on mklv.tech with its admin hub.
+func secondDomain(o *Options) {
+	o.Domains = []Domain{{
+		Name: client.MklvTech,
+		Service: o.Service.ForDomain(auth.Config{
+			Issuer:   mklvBase,
+			Audience: client.MklvTech.Audience(),
+			Product:  auth.Product{Name: "mklv.tech", Signature: "mklv.tech"},
+			HashTag:  "mklv.tech",
+		}, o.Service.Mailer),
+		Providers:    o.Providers,
+		EmailOn:      true,
+		BaseURL:      mklvBase,
+		AdminHost:    "admin.mklv.tech",
+		CookieDomain: "mklv.tech",
+		Returns: Returns{
+			Hosts:   []string{"mklv.tech", "tasks.mklv.tech", "login.mklv.tech", "admin.mklv.tech"},
+			Default: "https://mklv.tech/",
+		},
+		Brand: web.MklvTech,
+	}}
 }
 
 // side is one domain of the isolation tests.

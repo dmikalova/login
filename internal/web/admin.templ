@@ -8,10 +8,10 @@ import (
 	"time"
 )
 
-// AdminPage is the admin hub at admin.keyforge.cards.
+// AdminPage is the admin hub of the domain of the brand.
 templ AdminPage(v AdminView) {
 	@page("Admin", v.Me) {
-		@layout.WithSideNav(adminNav(v)) {
+		@layout.WithSideNav(adminNav(brandOf(ctx), v)) {
 			if v.Notice != "" {
 				<p class="notice panel" role="status">{ v.Notice }</p>
 			}
@@ -47,13 +47,24 @@ templ AdminPage(v AdminView) {
 templ adminOverview(v AdminView) {
 	<section class="panel">
 		<h1>Admin</h1>
-		<p><strong>{ strconv.Itoa(v.UserTotal) }</strong> accounts.</p>
-		<p><a href={ templ.SafeURL(v.Base + "/inbox") }><strong>{ strconv.Itoa(v.InboxOpen) }</strong> open inbox items</a>.</p>
+		<p><strong>{ strconv.Itoa(v.UserTotal) }</strong> accounts. keyforge.cards and mklv.tech share them.</p>
+		if brandOf(ctx).KeyforgeHub {
+			<p><a href={ templ.SafeURL(v.Base + "/inbox") }><strong>{ strconv.Itoa(v.InboxOpen) }</strong> open inbox items</a>.</p>
+		}
 	</section>
 	<section class="panel">
 		<h2>Sites</h2>
 		<table>
-			<thead><tr><th>Site</th><th>Health</th><th>Version</th><th>Admin</th></tr></thead>
+			<thead>
+				<tr>
+					<th>Site</th>
+					<th>Health</th>
+					<th>Version</th>
+					if v.siteAdmins() {
+						<th>Admin</th>
+					}
+				</tr>
+			</thead>
 			<tbody>
 				for _, s := range v.Sites {
 					<tr>
@@ -73,12 +84,20 @@ templ adminOverview(v AdminView) {
 								<span class="muted" title="The site does not serve /version yet (client.VersionHandler)">not exposed</span>
 							}
 						</td>
-						<td><a href={ templ.SafeURL(s.Admin) }>/admin</a></td>
+						if s.Admin != "" {
+							<td><a href={ templ.SafeURL(s.Admin) }>/admin</a></td>
+						}
 					</tr>
 				}
 			</tbody>
 		</table>
 	</section>
+	if brandOf(ctx).KeyforgeHub {
+		@adminCounts(v)
+	}
+}
+
+templ adminCounts(v AdminView) {
 	<section class="panel">
 		<h2>Sign-ins per day (30 days)</h2>
 		if len(v.Counts) == 0 {
@@ -267,6 +286,7 @@ templ adminUsers(v AdminView) {
 				</fieldset>
 				<button type="submit">Save roles</button>
 			</form>
+			<p class="muted">The sessions, the export and the delete are for the whole account, on keyforge.cards and mklv.tech.</p>
 			<div class="row">
 				<form method="post" action={ templ.SafeURL(v.Base + "/users/" + u.ID + "/export") }>
 					<button type="submit">Export JSON</button>
@@ -284,9 +304,11 @@ templ adminUsers(v AdminView) {
 templ adminRoles(v AdminView) {
 	<section class="panel">
 		<h1>Roles</h1>
-		<p class="muted">A site role gives a user rights on every KF Cards site that checks it. A change reaches the user within 15 minutes.</p>
+		<p class="muted">{ brandOf(ctx).RolesHelp }</p>
 	</section>
-	@adminDiscordSync(v)
+	if v.Discord != nil {
+		@adminDiscordSync(v)
+	}
 	for _, g := range v.Roles {
 		<section class="panel">
 			<h2>{ g.Name }</h2>

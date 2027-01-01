@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -19,7 +20,7 @@ import (
 	"github.com/dmikalova/login/internal/web"
 )
 
-// adminRoutes are the routes of admin.keyforge.cards. Every page needs an
+// adminRoutes are the routes of the admin hub of the domain. Every page needs an
 // admin (the allowlist of the config) with a sign-in in the last 15
 // minutes, and an active session in the store. Every admin action that
 // reads or changes user data writes the audit log.
@@ -29,12 +30,6 @@ func (s *Server) adminRoutes() http.Handler {
 
 	pages := http.NewServeMux()
 	pages.HandleFunc("GET /{$}", s.adminOverview)
-	pages.HandleFunc("GET /inbox", s.adminInbox)
-	pages.HandleFunc("GET /inbox/{id}", s.adminInboxItem)
-	pages.HandleFunc("POST /inbox/{id}/resolve", s.adminInboxResolve)
-	pages.HandleFunc("POST /inbox/{id}/reopen", s.adminInboxReopen)
-	pages.HandleFunc("POST /inbox/{id}/snooze", s.adminInboxSnooze)
-	pages.HandleFunc("GET /traffic", s.adminTraffic)
 	pages.HandleFunc("GET /users", s.adminUsers)
 	pages.HandleFunc("POST /users/{id}/export", s.adminExport)
 	pages.HandleFunc("POST /users/{id}/delete", s.adminDelete)
@@ -42,14 +37,12 @@ func (s *Server) adminRoutes() http.Handler {
 	pages.HandleFunc("GET /roles", s.adminRolesPage)
 	pages.HandleFunc("POST /roles/{role}/add", s.adminRoleAdd)
 	pages.HandleFunc("POST /roles/{role}/remove", s.adminRoleRemove)
-	pages.HandleFunc("POST /discord", s.adminDiscordAdd)
-	pages.HandleFunc("POST /discord/{id}/enable", s.adminDiscordEnable)
-	pages.HandleFunc("POST /discord/{id}/delete", s.adminDiscordDelete)
-	pages.HandleFunc("POST /discord/{id}/links", s.adminDiscordLinkAdd)
-	pages.HandleFunc("POST /discord/{id}/links/delete", s.adminDiscordLinkDelete)
 	pages.HandleFunc("GET /audit", s.adminAudit)
-	pages.HandleFunc("GET /previews", s.adminPreviews)
-	pages.HandleFunc("GET /themes", s.adminStatic("themes"))
+
+	if s.first() {
+		s.keyforgePages(pages)
+	}
+
 	// Every other path gets the 404 page: the overview with a notice.
 	pages.Handle("GET /", layout.NotFoundView(http.HandlerFunc(s.adminOverview)))
 
@@ -62,6 +55,32 @@ func (s *Server) adminRoutes() http.Handler {
 
 	mux.Handle("/", guarded)
 
+	if s.first() {
+		s.hookRoutes(mux)
+	}
+
+	return mux
+}
+
+// keyforgePages adds the sections whose data is only of keyforge.cards.
+func (s *Server) keyforgePages(pages *http.ServeMux) {
+	pages.HandleFunc("GET /inbox", s.adminInbox)
+	pages.HandleFunc("GET /inbox/{id}", s.adminInboxItem)
+	pages.HandleFunc("POST /inbox/{id}/resolve", s.adminInboxResolve)
+	pages.HandleFunc("POST /inbox/{id}/reopen", s.adminInboxReopen)
+	pages.HandleFunc("POST /inbox/{id}/snooze", s.adminInboxSnooze)
+	pages.HandleFunc("GET /traffic", s.adminTraffic)
+	pages.HandleFunc("POST /discord", s.adminDiscordAdd)
+	pages.HandleFunc("POST /discord/{id}/enable", s.adminDiscordEnable)
+	pages.HandleFunc("POST /discord/{id}/delete", s.adminDiscordDelete)
+	pages.HandleFunc("POST /discord/{id}/links", s.adminDiscordLinkAdd)
+	pages.HandleFunc("POST /discord/{id}/links/delete", s.adminDiscordLinkDelete)
+	pages.HandleFunc("GET /previews", s.adminPreviews)
+	pages.HandleFunc("GET /themes", s.adminStatic("themes"))
+}
+
+// hookRoutes adds the hooks of the inbox and of the search errors.
+func (s *Server) hookRoutes(mux *http.ServeMux) {
 	// SNS posts from AWS with no session. The hook accepts only messages
 	// that AWS signed for the allowed topics (package sns). The sites post
 	// feedback and search error counts with the Google ID token of their
@@ -78,8 +97,6 @@ func (s *Server) adminRoutes() http.Handler {
 
 		mux.Handle("POST "+path, s.limitHook(h))
 	}
-
-	return mux
 }
 
 // limitHook puts a hook behind the hook rate limit.
@@ -121,7 +138,7 @@ func (s *Server) adminCheck(next http.Handler) http.Handler {
 // adminBase is the path prefix of the hub: "" on the admin host, "/admin"
 // on the login host in dev.
 func (s *Server) adminBase(r *http.Request) string {
-	if r.Host != s.o.AdminHost {
+	if hostName(r.Host) != s.o.AdminHost {
 		return "/admin"
 	}
 
@@ -132,7 +149,17 @@ func (s *Server) adminView(r *http.Request, section string) web.AdminView {
 	v := web.AdminView{Section: section, Base: s.adminBase(r)}
 
 	if u := client.UserFrom(r.Context()); u != nil {
-		v.Me = &web.Me{ID: u.ID, Name: u.Name, Avatar: u.Avatar, Admin: true}
+		v.Me = &web.Me{
+			ID:         u.ID,
+			Name:       u.Name,
+			Avatar:     u.Avatar,
+			Admin:      true,
+			AccountURL: s.accountHome(),
+		}
+	}
+
+	if !s.first() {
+		return v
 	}
 
 	// The menu shows the open items. A failed count shows 0: the page
@@ -157,15 +184,20 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	counts, err := s.svc.Store.DailyCounts(r.Context(), s.now().AddDate(0, 0, -30))
-	if err != nil {
-		s.fail(w, r, "read the counts", err)
+	v.UserTotal = n
 
-		return
+	// The counts have no domain, so only the first hub shows them.
+	if s.first() {
+		counts, err := s.svc.Store.DailyCounts(r.Context(), s.now().AddDate(0, 0, -30))
+		if err != nil {
+			s.fail(w, r, "read the counts", err)
+
+			return
+		}
+
+		v.Counts = countRows(counts)
 	}
 
-	v.UserTotal = n
-	v.Counts = countRows(counts)
 	v.Sites = s.status.Check(r.Context())
 	s.render(w, r, http.StatusOK, web.AdminPage(v))
 }
@@ -263,7 +295,7 @@ func (s *Server) adminUser(r *http.Request, u store.User) (web.AdminUser, error)
 	}
 
 	row := web.AdminUser{ID: u.ID, Name: u.Name, CreatedAt: u.CreatedAt, Sessions: active}
-	for _, role := range client.Roles {
+	for _, role := range s.domain.Roles() {
 		row.Roles = append(row.Roles, web.RoleRow{Name: role, Has: slices.Contains(u.Roles, role)})
 	}
 
@@ -313,8 +345,9 @@ func (s *Server) adminExport(w http.ResponseWriter, r *http.Request) {
 	s.sendExport(w, r, id)
 }
 
-// adminRoles replaces the site roles of a user with the checked roles of the
-// form. It ignores a role that client.Roles does not list.
+// adminRoles replaces the site roles of a user on the domain with the checked
+// roles of the form. It ignores a role of another domain in the form, and keeps
+// the stored ones.
 func (s *Server) adminRoles(w http.ResponseWriter, r *http.Request) {
 	admin := client.UserFrom(r.Context())
 	id := r.PathValue("id")
@@ -325,10 +358,23 @@ func (s *Server) adminRoles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	roles := []string{}
+	u, err := s.svc.Store.User(r.Context(), id)
+
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		http.NotFound(w, r)
+
+		return
+	case err != nil:
+		s.fail(w, r, "load a user", err)
+
+		return
+	}
+
+	roles := slices.DeleteFunc(slices.Clone(u.Roles), s.ownRole)
 
 	for _, role := range r.PostForm["role"] {
-		if client.KnownRole(role) {
+		if s.ownRole(role) {
 			roles = append(roles, role)
 		}
 	}
@@ -388,7 +434,7 @@ func (s *Server) adminDelete(w http.ResponseWriter, r *http.Request) {
 func (s *Server) adminAudit(w http.ResponseWriter, r *http.Request) {
 	v := s.adminView(r, "audit")
 
-	entries, err := s.svc.Store.RecentAudit(r.Context(), 200)
+	entries, err := s.recentAudit(r.Context(), 200)
 	if err != nil {
 		s.fail(w, r, "read the audit log", err)
 
@@ -414,6 +460,16 @@ func (s *Server) adminAudit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.render(w, r, http.StatusOK, web.AdminPage(v))
+}
+
+// recentAudit returns the entries of the domain. While no other domain has a
+// hub, the first hub returns every entry, so no entry is without a reader.
+func (s *Server) recentAudit(ctx context.Context, limit int) ([]store.AuditEntry, error) {
+	if s.first() && !slices.ContainsFunc(s.others, (*Server).hubOn) {
+		return s.svc.Store.RecentAudit(ctx, limit)
+	}
+
+	return s.svc.Store.DomainAudit(ctx, s.svc.Config.HashTag, limit)
 }
 
 // adminStatic serves a hub page that shows only build-time data: the

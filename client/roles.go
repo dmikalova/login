@@ -34,9 +34,13 @@ const (
 // the role of a site. Only a domain with closed sites has it.
 const NoAccessPath = "/no-access"
 
-// Roles lists every site role, in the order of the admin hub: the Codex roles
-// from the fewest rights to the most, then the roles of mklv.tech.
-var Roles = slices.Concat(DiscordRoles, MklvRoles)
+// Roles lists every site role: the roles of keyforge.cards, then the roles of
+// mklv.tech.
+var Roles = slices.Concat(KeyforgeRoles, MklvRoles)
+
+// KeyforgeRoles lists the site roles of keyforge.cards, in the order of its
+// admin hub: the Codex roles from the fewest rights to the most.
+var KeyforgeRoles = slices.Clone(DiscordRoles)
 
 // MklvRoles lists the site roles of mklv.tech. An admin has all of them there
 // (ADR 0008).
@@ -81,6 +85,19 @@ func currentRoles(roles []string) []string {
 	}
 
 	return out
+}
+
+// Roles returns the site roles of the sites of the domain. The admin hub of
+// the domain gives only these.
+func (d Domain) Roles() []string {
+	switch d {
+	case KeyforgeCards:
+		return KeyforgeRoles
+	case MklvTech:
+		return MklvRoles
+	default:
+		return nil
+	}
 }
 
 // KnownRole reports whether a role is in Roles.

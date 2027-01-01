@@ -40,7 +40,7 @@ errors and Content Security Policy errors.
 | `idtoken`               | Checks the service ID tokens. The sites import it too.       |
 | `internal/avatar`       | The card art avatars and the crop rule                       |
 | `internal/visits`       | The page view counter: daily keys, bot filter, report        |
-| `internal/server`       | The routes of the login hosts and admin.keyforge.cards       |
+| `internal/server`       | The routes of the login hosts and the admin hubs             |
 | `internal/web`          | templ pages and the embedded static files                    |
 | `db/schema.hcl`         | The Atlas schema that CI applies                             |
 
@@ -66,6 +66,10 @@ errors and Content Security Policy errors.
 - **Keep the domains apart (ADR 0008).** In a route, take each cookie name,
   URL and return host from the `Server` value. Do not build a URL from the
   `Host` header. Hash a stored token with `auth.Service.hash`.
+- **An admin hub handles only its own domain (ADR 0008).** Take the roles from
+  `client.Domain.Roles`. Keep the stored roles of the other domain. Put a
+  section with data of keyforge.cards only in `Server.keyforgePages`. Write an
+  audit entry with `auth.Service.Audit`, which adds the domain.
 - **Never change a `kf_` cookie, or the issuer or audience of
   keyforge.cards.** A change signs every person out.
 - **No third-party resource on a page.** The Content Security Policy in

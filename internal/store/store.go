@@ -134,6 +134,10 @@ type SigningKey struct {
 	CreatedAt  time.Time
 }
 
+// AuditDomain is the Detail key with the domain of an entry. An entry of
+// keyforge.cards does not have it.
+const AuditDomain = "domain"
+
 // AuditEntry is one row of the audit log: an admin action or a security
 // event.
 type AuditEntry struct {
@@ -240,7 +244,11 @@ type Store interface {
 
 	Audit(ctx context.Context, e AuditEntry) error
 	AuditFor(ctx context.Context, userID string) ([]AuditEntry, error)
+	// RecentAudit returns the newest entries of every domain.
 	RecentAudit(ctx context.Context, limit int) ([]AuditEntry, error)
+	// DomainAudit returns the newest entries with the AuditDomain value. An
+	// empty domain gives the entries without one: those of keyforge.cards.
+	DomainAudit(ctx context.Context, domain string, limit int) ([]AuditEntry, error)
 	CountEvent(ctx context.Context, day time.Time, provider, kind string) error
 	DailyCounts(ctx context.Context, since time.Time) ([]DailyCount, error)
 

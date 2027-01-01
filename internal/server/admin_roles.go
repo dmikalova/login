@@ -26,14 +26,18 @@ var roleDescriptions = map[string]string{
 	client.RoleTasksUser: "Uses tasks.mklv.tech with the data of the user.",
 }
 
-// adminRolesPage lists each site role and the users who have it.
+// ownRole reports whether the hub of the domain may show and change a role. A
+// hub never changes a role of another domain.
+func (s *Server) ownRole(role string) bool { return slices.Contains(s.domain.Roles(), role) }
+
+// adminRolesPage lists each site role of the domain and the users who have it.
 func (s *Server) adminRolesPage(w http.ResponseWriter, r *http.Request) {
 	v := s.adminView(r, "roles")
 	s.renderRoles(w, r, v, http.StatusOK)
 }
 
 func (s *Server) renderRoles(w http.ResponseWriter, r *http.Request, v web.AdminView, status int) {
-	for _, role := range client.Roles {
+	for _, role := range s.domain.Roles() {
 		users, err := s.svc.Store.UsersWithRole(r.Context(), role)
 		if err != nil {
 			s.fail(w, r, "list the role members", err)
@@ -52,14 +56,16 @@ func (s *Server) renderRoles(w http.ResponseWriter, r *http.Request, v web.Admin
 		v.Roles = append(v.Roles, g)
 	}
 
-	sync, err := s.discordSync(r)
-	if err != nil {
-		s.fail(w, r, "read the Discord role sync", err)
+	if s.first() {
+		sync, err := s.discordSync(r)
+		if err != nil {
+			s.fail(w, r, "read the Discord role sync", err)
 
-		return
+			return
+		}
+
+		v.Discord = &sync
 	}
-
-	v.Discord = sync
 
 	s.render(w, r, status, web.AdminPage(v))
 }
@@ -68,7 +74,7 @@ func (s *Server) renderRoles(w http.ResponseWriter, r *http.Request, v web.Admin
 // email or user name.
 func (s *Server) adminRoleAdd(w http.ResponseWriter, r *http.Request) {
 	role := r.PathValue("role")
-	if !client.KnownRole(role) {
+	if !s.ownRole(role) {
 		http.NotFound(w, r)
 
 		return
@@ -107,7 +113,7 @@ func (s *Server) adminRoleAdd(w http.ResponseWriter, r *http.Request) {
 // adminRoleRemove takes a role from a user.
 func (s *Server) adminRoleRemove(w http.ResponseWriter, r *http.Request) {
 	role := r.PathValue("role")
-	if !client.KnownRole(role) {
+	if !s.ownRole(role) {
 		http.NotFound(w, r)
 
 		return

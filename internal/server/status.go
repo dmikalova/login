@@ -12,27 +12,36 @@ import (
 	"github.com/dmikalova/login/internal/web"
 )
 
-// Site is one keyforge.cards site in the status panel of the admin hub.
+// Site is one site in the status panel of an admin hub.
 type Site struct {
 	Name string
 	// URL is the origin, for example https://chains.keyforge.cards.
 	URL string
+	// NoAdmin is true for a site without pages at /admin.
+	NoAdmin bool
 }
 
 // DefaultSites are the keyforge.cards sites. Each serves GET /health. The
 // hub also asks GET /version (client.VersionHandler); a site without it
 // shows "not exposed".
 var DefaultSites = []Site{
-	{"keyforge.cards", "https://keyforge.cards"},
-	{"amasser", "https://amasser.keyforge.cards"},
-	{"gallery", "https://gallery.keyforge.cards"},
-	{"decks", "https://decks.keyforge.cards"},
-	{"keyfordle", "https://keyfordle.keyforge.cards"},
-	{"chains", "https://chains.keyforge.cards"},
-	{"bingo", "https://bingo.keyforge.cards"},
-	{"learn", "https://learn.keyforge.cards"},
-	{"codex", "https://codex.keyforge.cards"},
-	{"login", "https://login.keyforge.cards"},
+	{Name: "keyforge.cards", URL: "https://keyforge.cards"},
+	{Name: "amasser", URL: "https://amasser.keyforge.cards"},
+	{Name: "gallery", URL: "https://gallery.keyforge.cards"},
+	{Name: "decks", URL: "https://decks.keyforge.cards"},
+	{Name: "keyfordle", URL: "https://keyfordle.keyforge.cards"},
+	{Name: "chains", URL: "https://chains.keyforge.cards"},
+	{Name: "bingo", URL: "https://bingo.keyforge.cards"},
+	{Name: "learn", URL: "https://learn.keyforge.cards"},
+	{Name: "codex", URL: "https://codex.keyforge.cards"},
+	{Name: "login", URL: "https://login.keyforge.cards"},
+}
+
+// MklvSites are the sites of mklv.tech.
+var MklvSites = []Site{
+	{Name: "mklv.tech", URL: "https://mklv.tech", NoAdmin: true},
+	{Name: "tasks", URL: "https://tasks.mklv.tech", NoAdmin: true},
+	{Name: "login", URL: "https://login.mklv.tech", NoAdmin: true},
 }
 
 // statusTTL is how long the hub keeps a status before it asks again.
@@ -81,7 +90,11 @@ func (c *statusChecker) Check(ctx context.Context) []web.SiteStatus {
 }
 
 func (c *statusChecker) one(ctx context.Context, s Site) web.SiteStatus {
-	st := web.SiteStatus{Name: s.Name, URL: s.URL, Admin: s.URL + "/admin"}
+	st := web.SiteStatus{Name: s.Name, URL: s.URL}
+	if !s.NoAdmin {
+		st.Admin = s.URL + "/admin"
+	}
+
 	start := time.Now()
 
 	code, _, err := c.get(ctx, s.URL+"/health")

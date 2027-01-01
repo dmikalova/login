@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -666,6 +667,21 @@ func (m *Memory) RecentAudit(_ context.Context, limit int) ([]AuditEntry, error)
 	}
 
 	return out, nil
+}
+
+// DomainAudit implements Store.
+func (m *Memory) DomainAudit(
+	ctx context.Context,
+	domain string,
+	limit int,
+) ([]AuditEntry, error) {
+	all, err := m.RecentAudit(ctx, math.MaxInt)
+	out := slices.DeleteFunc(
+		all,
+		func(e AuditEntry) bool { return e.Detail[AuditDomain] != domain },
+	)
+
+	return out[:min(len(out), limit)], err
 }
 
 // CountEvent implements Store.
