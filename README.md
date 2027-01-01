@@ -1,5 +1,7 @@
 # login
 
+Part of [keyforge.cards](https://github.com/dmikalova/keyforge.cards).
+
 The accounts of keyforge.cards at
 [login.keyforge.cards](https://login.keyforge.cards), and the admin hub at
 [admin.keyforge.cards](https://admin.keyforge.cards). The same service gives
