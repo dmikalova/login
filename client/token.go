@@ -20,7 +20,8 @@ const (
 	TypeAccess = "JWT"
 )
 
-// Production values.
+// Production values. The names and the URLs are those of KeyforgeCards. See
+// Domain for the others.
 const (
 	// DefaultLoginURL is the origin of the login service.
 	DefaultLoginURL = "https://login.keyforge.cards"

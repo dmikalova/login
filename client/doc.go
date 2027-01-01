@@ -1,5 +1,5 @@
-// Package client lets a keyforge.cards site use the accounts of
-// login.keyforge.cards. It uses only the Go standard library.
+// Package client lets a site of keyforge.cards or mklv.tech use the accounts
+// of the login service. It uses only the Go standard library.
 //
 // The login service signs a short access token (15 minutes, EdDSA) and puts
 // it in the kf_session cookie on .keyforge.cards. A site checks the token
@@ -11,6 +11,12 @@
 // 1. Make one Client at start:
 //
 //	auth := client.New(client.Config{})
+//
+// A site on mklv.tech sets the domain. The login host is then
+// login.mklv.tech, the cookie is mklv_session, and a token of keyforge.cards
+// is not valid:
+//
+//	auth := client.New(client.Config{Domain: client.MklvTech})
 //
 // 2. Put the routes behind the middleware. It adds the user to the request
 // context. A page navigation with an expired token goes through the refresh

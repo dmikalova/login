@@ -12,10 +12,13 @@ import (
 
 // Config configures a Client. The zero value is the production setup.
 type Config struct {
-	// LoginURL is the origin of the login service. Default:
-	// DefaultLoginURL.
+	// Domain is the parent domain of the site. It gives the login host, the
+	// audience and the cookie names. Default: KeyforgeCards.
+	Domain Domain
+	// LoginURL is the origin of the login service. Default: the login host
+	// of Domain.
 	LoginURL string
-	// Audience is the token audience. Default: DefaultAudience.
+	// Audience is the token audience. Default: the audience of Domain.
 	Audience string
 	// Keys gives the public keys. Default: a JWKS cache of
 	// LoginURL + JWKSPath.
@@ -29,6 +32,7 @@ type Config struct {
 
 // Client checks the access token cookie of a request.
 type Client struct {
+	domain   Domain
 	loginURL string
 	verifier *Verifier
 	now      func() time.Time
@@ -37,14 +41,18 @@ type Client struct {
 
 // New returns a Client.
 func New(cfg Config) *Client {
+	if cfg.Domain == "" {
+		cfg.Domain = KeyforgeCards
+	}
+
 	if cfg.LoginURL == "" {
-		cfg.LoginURL = DefaultLoginURL
+		cfg.LoginURL = cfg.Domain.LoginURL()
 	}
 
 	cfg.LoginURL = strings.TrimRight(cfg.LoginURL, "/")
 
 	if cfg.Audience == "" {
-		cfg.Audience = DefaultAudience
+		cfg.Audience = cfg.Domain.Audience()
 	}
 
 	if cfg.Now == nil {
@@ -63,6 +71,7 @@ func New(cfg Config) *Client {
 	}
 
 	return &Client{
+		domain:   cfg.Domain,
 		loginURL: cfg.LoginURL,
 		now:      cfg.Now,
 		http:     hc,
@@ -146,12 +155,13 @@ func WithUser(ctx context.Context, u *User) context.Context {
 	return context.WithValue(ctx, ctxKey{}, ctxValue{user: u, state: s})
 }
 
-// Authenticate reads the access token of a request: the kf_session
-// cookie, or without the cookie an Authorization: Bearer header. The
+// Authenticate reads the access token of a request: the session
+// cookie of the domain, or without the cookie an Authorization: Bearer
+// header. The
 // Amasser extension sends the header.
 func (c *Client) Authenticate(r *http.Request) (*User, State) {
-	token := ""
-	if ck, err := r.Cookie(CookieName); err == nil && ck.Name == CookieName {
+	token, name := "", c.domain.SessionCookie()
+	if ck, err := r.Cookie(name); err == nil && ck.Name == name {
 		token = ck.Value
 	} else {
 		token = BearerToken(r)
@@ -196,7 +206,7 @@ func userOf(c *Claims) *User {
 func (c *Client) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		u, s := c.Authenticate(r)
-		if s == Expired && IsNavigation(r) && !justRefreshed(r) {
+		if s == Expired && IsNavigation(r) && !c.justRefreshed(r) {
 			c.RedirectToRefresh(w, r)
 
 			return
@@ -209,8 +219,8 @@ func (c *Client) Middleware(next http.Handler) http.Handler {
 
 // justRefreshed reports whether the browser came back from the refresh
 // endpoint a moment ago.
-func justRefreshed(r *http.Request) bool {
-	ck, err := r.Cookie(RefreshedCookie)
+func (c *Client) justRefreshed(r *http.Request) bool {
+	ck, err := r.Cookie(c.domain.RefreshedCookie())
 
 	return err == nil && ck.Value != ""
 }

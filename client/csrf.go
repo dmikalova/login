@@ -79,15 +79,13 @@ func bearerOnly(r *http.Request) bool {
 		return false
 	}
 
-	_, err := r.Cookie(CookieName)
-
-	return err != nil
+	return !hasSessionCookie(r)
 }
 
 // CrossOrigin returns middleware that refuses a state-changing request
 // (not GET, HEAD or OPTIONS) from another origin, with 403. It works with
 // SameSite=Lax cookies: Lax stops a cross-site POST from carrying the
-// cookie, and this check stops a POST from another keyforge.cards site or
+// cookie, and this check stops a POST from another site of the domain or
 // an attacker page that the browser does not mark.
 //
 // A request passes when Sec-Fetch-Site is "same-origin", or when its
