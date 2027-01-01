@@ -5,9 +5,11 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/dmikalova/login/client"
 	"github.com/dmikalova/login/internal/auth"
 	"github.com/dmikalova/login/internal/config"
 	"github.com/dmikalova/login/internal/oauth"
@@ -55,6 +57,10 @@ func TestMklvRedirectURI(t *testing.T) {
 	if d.EmailOn || d.Service.Config.Issuer != "https://login.mklv.tech" ||
 		d.Service.Config.Audience != "mklv.tech" || d.Service.Config.HashTag == "" {
 		t.Errorf("domain %+v, config %+v", d, d.Service.Config)
+	}
+
+	if !slices.Equal(d.Service.Config.AdminRoles, client.MklvRoles) {
+		t.Errorf("the roles of an admin: %v", d.Service.Config.AdminRoles)
 	}
 
 	// A sign-in with no return URL ends on the page with the sign-out.

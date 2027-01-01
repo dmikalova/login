@@ -84,6 +84,9 @@ type Config struct {
 	HashTag string
 	// Admins are the user IDs of the admins.
 	Admins []string
+	// AdminRoles are the site roles that each admin has on the domain. The
+	// store does not hold them, so they end with the admin right.
+	AdminRoles []string
 }
 
 // Product names the sites of a domain in the sign-in email.
@@ -129,11 +132,15 @@ type RoleSource interface {
 	Roles(ctx context.Context, userID string) ([]string, error)
 }
 
-// Roles returns the roles of a user: the roles that an admin gave, and the
-// roles of the Discord roles of the user. A failed Discord lookup gives
-// fewer roles, never more.
+// Roles returns the roles of a user: the roles that an admin gave, the
+// roles of the Discord roles of the user, and AdminRoles for an admin. A
+// failed Discord lookup gives fewer roles, never more.
 func (s *Service) Roles(ctx context.Context, u store.User) []string {
 	out := slices.Clone(u.Roles)
+
+	if s.IsAdmin(u.ID) {
+		out = append(out, s.Config.AdminRoles...)
+	}
 
 	if s.Discord != nil {
 		extra, err := s.Discord.Roles(ctx, u.ID)

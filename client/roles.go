@@ -36,7 +36,11 @@ const NoAccessPath = "/no-access"
 
 // Roles lists every site role, in the order of the admin hub: the Codex roles
 // from the fewest rights to the most, then the roles of mklv.tech.
-var Roles = append(slices.Clone(DiscordRoles), RoleTasksUser)
+var Roles = slices.Concat(DiscordRoles, MklvRoles)
+
+// MklvRoles lists the site roles of mklv.tech. An admin has all of them there
+// (ADR 0008).
+var MklvRoles = []string{RoleTasksUser}
 
 // DiscordRoles lists the site roles that a Discord role may give (ADR
 // 0007): every Codex role, so a server admin can give the editor roles too.

@@ -277,6 +277,8 @@ func addMklv(cfg config.Config, svc *auth.Service, opts *server.Options) error {
 			Product:  auth.Product{Name: name, Signature: name},
 			HashTag:  name,
 			Admins:   cfg.Admins,
+			// The sites there are the own tools of the admins.
+			AdminRoles: client.MklvRoles,
 		}, m),
 		Providers:    providers(cfg, d.BaseURL),
 		EmailOn:      m != nil,

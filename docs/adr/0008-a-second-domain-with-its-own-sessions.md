@@ -83,8 +83,11 @@ settings and the installed app stay on keyforge.cards only.
 - `client.RequireRole` refuses a user without the role. A navigation goes to
   `login.mklv.tech/no-access`, where the user can sign out. Another request
   gets 403.
-- The admin flag does not give access. The admin gives the role to their own
-  account.
+- An admin has each role of mklv.tech, because the sites there are the tools of
+  the admin. The service adds the roles to the token of mklv.tech only. The
+  database does not hold them, so they end when the admin right ends.
+- On keyforge.cards, the admin flag gives no site role. The roles of Codex say
+  who is a judge or an editor, and that is not a right of an admin.
 - A Discord role cannot give a role of mklv.tech (ADR 0007).
 
 ### Settings
