@@ -26,12 +26,18 @@ var (
 		"avatar":   "Your avatar is changed.",
 		"unlink":   "The sign-in method is removed.",
 		"username": "Your user name is saved.",
+		"token":    "The token is revoked.",
 	}
 	errorTexts = map[string]string{
 		"taken":     "That sign-in method or email belongs to another account. Sign in with it and delete that account first, or keep both.",
 		"last":      "You cannot remove your only sign-in method.",
 		"card":      "That card cannot be an avatar.",
 		"fresh":     "Sign in again to delete the account.",
+		"tfresh":    "Sign in again to make a token.",
+		"tname":     "A token needs a name of at most 60 characters.",
+		"tend":      "The last day of a token must be in the next 365 days.",
+		"tscope":    "Your account cannot give this scope to a token.",
+		"tmany":     "You have 50 tokens. Revoke one first.",
 		"ubad":      "A user name has 3 to 20 letters (a-z), digits, - and _, and starts with a letter or a digit.",
 		"ureserved": "That user name is reserved. Pick another one.",
 		"utaken":    "Another account has that user name. Pick another one.",
@@ -86,6 +92,10 @@ func (s *Server) accountView(r *http.Request, c *client.Claims) (web.AccountView
 		TypedUsername: q.Get("u"),
 		AccountURL:    s.o.BaseURL + "/account",
 		ReAuthURL:     s.client.StepUpURL(s.accountHome()),
+	}
+
+	if v.Tokens, err = s.tokensView(r, p.User); err != nil {
+		return web.AccountView{}, err
 	}
 
 	linked := map[string]bool{}

@@ -192,6 +192,7 @@ type Export struct {
 	User       ExportUser       `json:"user"`
 	Identities []ExportIdentity `json:"identities"`
 	Sessions   []ExportSession  `json:"sessions"`
+	Tokens     []ExportToken    `json:"personal_tokens"`
 	Audit      []ExportAudit    `json:"audit_log"`
 	Feedback   []ExportFeedback `json:"feedback"`
 	Notes      []string         `json:"notes"`
@@ -229,6 +230,15 @@ type ExportSession struct {
 	RevokedAt  *time.Time `json:"revoked_at,omitempty"`
 }
 
+// ExportToken is one personal token, without its text or its hash.
+type ExportToken struct {
+	Name       string     `json:"name"`
+	Scope      string     `json:"scope"`
+	CreatedAt  time.Time  `json:"created_at"`
+	LastUsedAt *time.Time `json:"last_used_at,omitempty"`
+	ExpiresAt  time.Time  `json:"expires_at"`
+}
+
 // ExportFeedback is one feedback message with a follow-up to the user.
 type ExportFeedback struct {
 	At       time.Time `json:"at"`
@@ -251,6 +261,11 @@ func (s *Service) Export(ctx context.Context, userID string) (Export, error) {
 	}
 
 	sessions, err := s.Store.Sessions(ctx, userID)
+	if err != nil {
+		return Export{}, err
+	}
+
+	tokens, err := s.Store.PersonalTokens(ctx, userID)
 	if err != nil {
 		return Export{}, err
 	}
@@ -280,10 +295,11 @@ func (s *Service) Export(ctx context.Context, userID string) (Export, error) {
 		},
 		Identities: []ExportIdentity{},
 		Sessions:   []ExportSession{},
+		Tokens:     []ExportToken{},
 		Audit:      []ExportAudit{},
 		Feedback:   []ExportFeedback{},
 		Notes: []string{
-			"The service keeps refresh tokens and email links only as hashes. They are not in this export.",
+			"The service keeps refresh tokens, personal tokens and email links only as hashes. They are not in this export.",
 			"The minigames keep game progress in the browser (localStorage) of each site, not on the server.",
 			"The sites list has the data that a site keeps on its server for the account, such as the deck data of decks.keyforge.cards.",
 		},
@@ -314,6 +330,18 @@ func (s *Service) Export(ctx context.Context, userID string) (Export, error) {
 		}
 
 		out.Sessions = append(out.Sessions, e)
+	}
+
+	for _, t := range tokens {
+		e := ExportToken{
+			Name: t.Name, Scope: t.Scope, CreatedAt: t.CreatedAt, ExpiresAt: t.ExpiresAt,
+		}
+		if !t.LastUsedAt.IsZero() {
+			used := t.LastUsedAt
+			e.LastUsedAt = &used
+		}
+
+		out.Tokens = append(out.Tokens, e)
 	}
 
 	for _, a := range audit {

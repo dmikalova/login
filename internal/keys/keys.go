@@ -183,17 +183,35 @@ func (m *Manager) Run(ctx context.Context, onErr func(error)) {
 	}
 }
 
-// Sign signs claims with the active key.
+// Sign signs the claims of a session with the active key.
 func (m *Manager) Sign(c *client.Claims) (string, error) {
-	m.mu.RLock()
-	k := m.active
-	m.mu.RUnlock()
-
-	if k == nil {
-		return "", errors.New("no signing key loaded")
+	k, err := m.signer()
+	if err != nil {
+		return "", err
 	}
 
 	return client.Sign(k.priv, k.kid, c)
+}
+
+// SignScoped signs the claims of a personal token with the active key.
+func (m *Manager) SignScoped(c *client.ScopedClaims) (string, error) {
+	k, err := m.signer()
+	if err != nil {
+		return "", err
+	}
+
+	return client.SignScoped(k.priv, k.kid, c)
+}
+
+func (m *Manager) signer() (*key, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	if m.active == nil {
+		return nil, errors.New("no signing key loaded")
+	}
+
+	return m.active, nil
 }
 
 // JWKS returns the public keys.

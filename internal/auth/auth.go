@@ -58,6 +58,7 @@ var (
 // Signer signs access tokens.
 type Signer interface {
 	Sign(c *client.Claims) (string, error)
+	SignScoped(c *client.ScopedClaims) (string, error)
 }
 
 // Message is one email.
@@ -79,11 +80,14 @@ type Config struct {
 	// Product is the name of the sites in the sign-in email. Default:
 	// "KF Cards (keyforge.cards)".
 	Product Product
-	// HashTag goes after the hash of each refresh and email token in the
-	// store. A token of one domain is then unknown on another domain. The
+	// HashTag goes after the hash of each refresh, personal and email token
+	// in the store. A token of one domain is then unknown on another domain. The
 	// first domain has no tag, so its stored hashes stay valid. The tag also
 	// marks the audit entries of the domain.
 	HashTag string
+	// Scopes are the scopes of the personal tokens of the domain. None turns
+	// the personal tokens off (ADR 0009).
+	Scopes []client.Scope
 	// Admins are the user IDs of the admins.
 	Admins []string
 	// AdminRoles are the site roles that each admin has on the domain. The
@@ -470,8 +474,14 @@ func (s *Service) Logout(ctx context.Context, sessionID string) error {
 	return s.Store.RevokeSession(ctx, sessionID, s.now())
 }
 
-// LogoutAll revokes every session of a user.
+// LogoutAll revokes every session and every personal token of a user. The
+// tokens go first: if a step fails, the user still has the session to try
+// again.
 func (s *Service) LogoutAll(ctx context.Context, userID string) error {
+	if err := s.Store.DeletePersonalTokens(ctx, userID); err != nil {
+		return err
+	}
+
 	return s.Store.RevokeUserSessions(ctx, userID, s.now())
 }
 
@@ -498,9 +508,23 @@ func (s *Service) Audit(ctx context.Context, e store.AuditEntry) error {
 // CleanName makes a display name: no control characters, single spaces,
 // at most MaxNameRunes runes, and DefaultName when empty.
 func CleanName(name string) string {
+	out := cleanText(name)
+	if utf8.RuneCountInString(out) > MaxNameRunes {
+		out = strings.TrimSpace(string([]rune(out)[:MaxNameRunes]))
+	}
+
+	if out == "" {
+		return DefaultName
+	}
+
+	return out
+}
+
+// cleanText removes the control characters and makes single spaces.
+func cleanText(text string) string {
 	var b strings.Builder
 
-	for _, r := range name {
+	for _, r := range text {
 		switch {
 		case unicode.IsControl(r) || unicode.In(r, unicode.Cf):
 			continue
@@ -511,16 +535,7 @@ func CleanName(name string) string {
 		}
 	}
 
-	out := strings.Join(strings.Fields(b.String()), " ")
-	if utf8.RuneCountInString(out) > MaxNameRunes {
-		out = strings.TrimSpace(string([]rune(out)[:MaxNameRunes]))
-	}
-
-	if out == "" {
-		return DefaultName
-	}
-
-	return out
+	return strings.Join(strings.Fields(b.String()), " ")
 }
 
 // NormalizeEmail returns the lowercase address of an email, or ErrBadEmail.

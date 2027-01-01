@@ -97,6 +97,7 @@ func run() error {
 		Config: auth.Config{
 			Issuer:   cfg.BaseURL,
 			Audience: client.DefaultAudience,
+			Scopes:   client.ScopesOf(client.KeyforgeCards),
 			Admins:   cfg.Admins,
 		},
 	}
@@ -281,6 +282,7 @@ func addMklv(cfg config.Config, svc *auth.Service, opts *server.Options) error {
 			Audience: d.Name.Audience(),
 			Product:  auth.Product{Name: name, Signature: name},
 			HashTag:  name,
+			Scopes:   client.ScopesOf(d.Name),
 			Admins:   cfg.Admins,
 			// The sites there are the own tools of the admins.
 			AdminRoles: client.MklvRoles,

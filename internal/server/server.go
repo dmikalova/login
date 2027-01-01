@@ -106,6 +106,9 @@ type Server struct {
 	verifyBucket  *ratelimit.Bucket
 	hookBucket    *ratelimit.Bucket
 	viewBucket    *ratelimit.Bucket
+	// tradeBucket is apart from refreshBucket, so a program in a loop does
+	// not stop the browser of the same IP address.
+	tradeBucket *ratelimit.Bucket
 }
 
 // New returns a Server.
@@ -131,6 +134,7 @@ func New(o Options) *Server {
 		verifyBucket:  ratelimit.NewBucket(10*time.Second, 10),
 		hookBucket:    ratelimit.NewBucket(time.Second, 30),
 		viewBucket:    ratelimit.NewBucket(time.Second, 120),
+		tradeBucket:   ratelimit.NewBucket(2*time.Second, 30),
 	}
 
 	var ks client.KeySource = client.StaticKeys{}
@@ -228,12 +232,15 @@ func (s *Server) loginRoutes() http.Handler {
 	mux.HandleFunc("GET /account/export", s.accountExport)
 	mux.HandleFunc("GET /link/email", s.linkEmailPage)
 	mux.HandleFunc("GET "+client.JWKSPath, s.jwks)
+	s.tokenRoutes(mux)
 	s.apiRoutes(mux)
 	s.serviceRoutes(mux)
 	// Every other path gets the 404 page: the main view with a notice.
 	mux.Handle("GET /", layout.NotFoundView(http.HandlerFunc(s.notFoundPage)))
 
-	return client.CrossOrigin(client.OriginPolicy{Origins: s.origins(), Dev: s.o.Dev})(mux)
+	guard := client.CrossOrigin(client.OriginPolicy{Origins: s.origins(), Dev: s.o.Dev})
+
+	return s.withTrade(guard(mux))
 }
 
 // common adds the routes that both hosts serve.
@@ -271,6 +278,9 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 	if s.first() {
 		// The Previews page shows the live images of the sites.
 		images += " https://keyforge.cards https://*.keyforge.cards"
+	} else {
+		// The toast of the Copy button has an icon as a data URL.
+		images += " data:"
 	}
 
 	// The shell puts the theme script and the first-paint style

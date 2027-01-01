@@ -17,6 +17,8 @@ Cloud Run.
   is unique in any case. The public pages of the sites use it.
 - One pool of accounts for both domains, with a session for each domain. A
   sign-in on one domain does not sign the person in on the other.
+- Personal tokens with a scope, for a command line tool or an agent, on
+  login.mklv.tech.
 - No third-party script, no consent banner. Accounts are for people 13 and
   over.
 
@@ -53,6 +55,13 @@ login.keyforge.cards:
 
 login.mklv.tech has the same routes, without `/api/view`, `/api/extension/*`
 and `/api/me/settings`. Its account page is `login.mklv.tech/account`.
+It has these routes too, for the personal tokens (ADR 0009):
+
+| Route                          | Purpose                                        |
+| ------------------------------ | ---------------------------------------------- |
+| `POST /account/tokens`         | Make a personal token; needs a recent sign-in  |
+| `POST /account/tokens/revoke`  | Revoke a personal token                        |
+| `POST /oauth/token`            | Trade a personal token for an access token     |
 
 admin.keyforge.cards: overview (accounts, sign-ins per provider per day, the
 site status panel), the page view counts of the sites (Traffic, ADR 0002),
@@ -154,13 +163,29 @@ A site needs no database and no secret. It needs the `client` package.
    `client.RoleTasksUser`. A user without the role goes to a page that
    says "No access".
 
-7. Show the deployed version in the status panel of the hub:
+7. Let a program with a personal token use the API of a site on mklv.tech
+   (ADR 0009). Put only the API routes behind `RequireScope`:
+
+   ```go
+   mux.Handle("/api/", auth.RequireScope(api, client.ScopeTasks, client.ScopeTasksAgents))
+   ```
+
+   A signed-in user with the role of the scope passes too. No other route
+   accepts a token with a scope. If a route accepts more than one scope, read
+   the scope in the handler:
+
+   ```go
+   u := client.UserFrom(r.Context())
+   onlyAgentProjects := u.Scope == client.ScopeTasksAgents // "" is a browser session
+   ```
+
+8. Show the deployed version in the status panel of the hub:
 
    ```go
    mux.Handle("GET /version", client.VersionHandler(version))
    ```
 
-8. Add the cookies to the privacy section of the site: `kf_session` (the
+9. Add the cookies to the privacy section of the site: `kf_session` (the
    sign-in, up to one year, renewed on each visit) and `kf_signed_in` (a
    mark of the sign-in with no ID, for the account cache of the header). On
    mklv.tech they are `mklv_session` and `mklv_signed_in`.
@@ -178,6 +203,47 @@ dialog calls the JSON API of the login service with
   `GET /api/export` and `DELETE /api/me` do the rest.
 - A 401 with `{"error": "expired"}` means: `POST /refresh` with credentials,
   then call again.
+
+### A command line tool with a personal token
+
+The user makes the token on `login.mklv.tech/account`. The token starts with
+`mklv_pat_`. It has a name, a scope and a last day.
+
+| Scope          | Access on tasks.mklv.tech             |
+| -------------- | ------------------------------------- |
+| `tasks`        | All the data of the user              |
+| `tasks:agents` | Only the projects that agents can see |
+
+1. Put the token in the environment or in a secret store. Do not put it in the
+   arguments of a command or in a URL.
+2. Trade it for an access token. `curl` reads the token from the standard
+   input here, so the list of processes does not show it:
+
+   ```sh
+   printf %s "$TASKS_TOKEN" | curl -sS https://login.mklv.tech/oauth/token \
+     -d grant_type=refresh_token --data-urlencode refresh_token@-
+   ```
+
+   ```json
+   {"access_token": "...", "token_type": "Bearer", "expires_in": 900, "scope": "tasks:agents"}
+   ```
+
+3. Send `Authorization: Bearer <access_token>` to the site. Do not send the
+   personal token to the site, and do not send a cookie.
+4. Keep the access token until `expires_in` ends. Do not trade for each
+   request: the trade has a rate limit.
+5. If the site answers 401, trade one time more and try again.
+
+| Answer of the trade          | Meaning                                                          |
+| ---------------------------- | ---------------------------------------------------------------- |
+| 400 `invalid_grant`          | The token does not work, or the user lost the role. Do not retry |
+| 400 `invalid_request`        | The form has no `refresh_token`                                  |
+| 400 `unsupported_grant_type` | `grant_type` is not `refresh_token`                              |
+| 429 `too_many_requests`      | Wait for the seconds in `Retry-After`                            |
+| 503 `unavailable`            | Try again later                                                  |
+
+In Go, `client.TokenPath` and `client.PersonalTokenPrefix` have the values.
+"Sign out everywhere" and an account delete also revoke the personal tokens.
 
 ### The Amasser extension
 

@@ -30,6 +30,7 @@ type Memory struct {
 	inbox       []InboxItem
 	guilds      map[string]DiscordGuild
 	links       []DiscordRoleLink
+	tokens      []memToken
 }
 
 // viewKey is the primary key of a page_views row.
@@ -329,6 +330,7 @@ func (m *Memory) DeleteUser(_ context.Context, id string) error {
 		}
 	}
 
+	m.dropTokens(func(t PersonalToken) bool { return t.UserID == id })
 	delete(m.users, id)
 
 	return nil
@@ -755,6 +757,10 @@ func (m *Memory) Cleanup(_ context.Context, now time.Time) error {
 			}
 		}
 	}
+
+	m.dropTokens(func(t PersonalToken) bool {
+		return t.ExpiresAt.Add(PersonalTokenRetention).Before(now)
+	})
 
 	today := Day(now).Format(time.DateOnly)
 	for day := range m.salts {

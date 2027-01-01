@@ -106,6 +106,54 @@ type AccountView struct {
 	AccountURL string
 	// ReAuthURL signs in again and comes back.
 	ReAuthURL string
+	// Tokens is the section of the personal tokens, or nil for a domain
+	// without them.
+	Tokens *TokensView
+}
+
+// TokensView is the section of the personal tokens on the account page.
+type TokensView struct {
+	Rows []TokenRow
+	// Scopes are the scopes that the user can give.
+	Scopes []ScopeChoice
+	// FirstDay, DefaultDay and LastDay are the limits and the start value of
+	// the end date, such as 2027-03-31.
+	FirstDay, DefaultDay, LastDay string
+	MaxName                       int
+}
+
+// TokenRow is one personal token.
+type TokenRow struct {
+	ID    string
+	Name  string
+	Scope string
+	// LastUsed is zero for a token without a use.
+	LastUsed time.Time
+	// LastDay is the last UTC day of the token.
+	LastDay time.Time
+	Ended   bool
+}
+
+// LastUsedText is the time of the last use for people to read.
+func (t TokenRow) LastUsedText() string {
+	if t.LastUsed.IsZero() {
+		return "Never"
+	}
+
+	return t.LastUsed.UTC().Format("2006-01-02 15:04")
+}
+
+// ScopeChoice is one scope of the form of a new token.
+type ScopeChoice struct {
+	Name        string
+	Description string
+}
+
+// NewTokenView is the page of a new personal token.
+type NewTokenView struct {
+	Row        TokenRow
+	Token      string
+	AccountURL string
 }
 
 // LogoutView is the sign-out page.

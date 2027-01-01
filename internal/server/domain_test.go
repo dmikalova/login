@@ -38,6 +38,7 @@ func secondDomain(o *Options) {
 			Audience: client.MklvTech.Audience(),
 			Product:  auth.Product{Name: "mklv.tech", Signature: "mklv.tech"},
 			HashTag:  "mklv.tech",
+			Scopes:   client.ScopesOf(client.MklvTech),
 		}, o.Service.Mailer),
 		Providers:    o.Providers,
 		EmailOn:      true,

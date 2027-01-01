@@ -229,6 +229,69 @@ table "refresh_tokens" {
   }
 }
 
+# The personal tokens: a user makes one for a program, with a scope and an
+# end date (ADR 0009). token_hash is the SHA-256 hash of the token, with the
+# tag of its domain. A revoke deletes the row. last_used_at is the time of the
+# last trade for an access token. Cleanup deletes a row 30 days after its end.
+#
+# They are not rows of sessions: a token of that table can become a browser
+# session through the refresh endpoint.
+table "personal_tokens" {
+  schema = schema.login
+
+  column "id" {
+    type = uuid
+    null = false
+  }
+  column "user_id" {
+    type = uuid
+    null = false
+  }
+  column "token_hash" {
+    type = bytea
+    null = false
+  }
+  column "name" {
+    type = text
+    null = false
+  }
+  column "scope" {
+    type = text
+    null = false
+  }
+  column "created_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+  column "last_used_at" {
+    type = timestamptz
+    null = true
+  }
+  column "expires_at" {
+    type = timestamptz
+    null = false
+  }
+
+  primary_key {
+    columns = [column.id]
+  }
+
+  foreign_key "personal_tokens_user_fk" {
+    columns     = [column.user_id]
+    ref_columns = [table.users.column.id]
+    on_delete   = CASCADE
+  }
+
+  unique "personal_tokens_hash_key" {
+    columns = [column.token_hash]
+  }
+
+  index "personal_tokens_user_idx" {
+    columns = [column.user_id]
+  }
+}
+
 # The sign-in links of the emails, as SHA-256 hashes. Single use, 15 minutes.
 table "email_tokens" {
   schema = schema.login

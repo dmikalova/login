@@ -2,8 +2,9 @@
 // service. Postgres is the production store. Memory is a store with the same
 // rules, for tests.
 //
-// The store never keeps a raw token: the refresh tokens, the email tokens
-// and the proof-of-work challenges are kept as SHA-256 hashes.
+// The store never keeps a raw token: the refresh tokens, the personal tokens,
+// the email tokens and the proof-of-work challenges are kept as SHA-256
+// hashes.
 package store
 
 import (
@@ -228,6 +229,21 @@ type Store interface {
 	RevokeSession(ctx context.Context, id string, now time.Time) error
 	RevokeUserSessions(ctx context.Context, userID string, now time.Time) error
 
+	// CreatePersonalToken stores a personal token with the hash of its text.
+	// An unknown user gives ErrNotFound.
+	CreatePersonalToken(ctx context.Context, t PersonalToken, hash []byte) error
+	// PersonalTokens returns the personal tokens of a user, also the expired
+	// ones, the newest first.
+	PersonalTokens(ctx context.Context, userID string) ([]PersonalToken, error)
+	// UsePersonalToken returns the token with the hash and sets its last use.
+	// An unknown, revoked or expired token gives ErrNotFound.
+	UsePersonalToken(ctx context.Context, hash []byte, now time.Time) (PersonalToken, error)
+	// DeletePersonalToken revokes a token of a user and returns it. An unknown
+	// token, or a token of another user, gives ErrNotFound.
+	DeletePersonalToken(ctx context.Context, userID, id string) (PersonalToken, error)
+	// DeletePersonalTokens revokes every token of a user.
+	DeletePersonalTokens(ctx context.Context, userID string) error
+
 	CreateEmailToken(ctx context.Context, t EmailToken) error
 	CountEmailTokens(ctx context.Context, email string, since time.Time) (int, error)
 	// ConsumeEmailToken uses an email token once. A used, expired or
@@ -316,7 +332,7 @@ type Store interface {
 	DeleteDiscordRoleLink(ctx context.Context, l DiscordRoleLink) error
 
 	// Cleanup deletes the expired tokens, challenges and sessions, the
-	// salts of the past days, the page views after PageViewRetention, the
+	// personal tokens after PersonalTokenRetention, the salts of the past days, the page views after PageViewRetention, the
 	// query errors after QueryErrorRetention, and
 	// the inbox items resolved before InboxRetention.
 	Cleanup(ctx context.Context, now time.Time) error

@@ -444,8 +444,8 @@ func (p *Postgres) DeleteIdentity(ctx context.Context, userID, identityID string
 }
 
 // DeleteUser implements Store. The foreign keys delete the identities,
-// the sessions, the refresh tokens and the link tokens. The email tokens
-// of the user's addresses go in the same transaction.
+// the sessions, the refresh tokens, the personal tokens and the link tokens.
+// The email tokens of the user's addresses go in the same transaction.
 func (p *Postgres) DeleteUser(ctx context.Context, id string) error {
 	if !validID(id) {
 		return ErrNotFound
@@ -1000,6 +1000,10 @@ func (p *Postgres) Cleanup(ctx context.Context, now time.Time) error {
 		{
 			`DELETE FROM login.sessions WHERE COALESCE(revoked_at, expires_at) < $1`,
 			now.Add(-SessionRetention),
+		},
+		{
+			`DELETE FROM login.personal_tokens WHERE expires_at < $1`,
+			now.Add(-PersonalTokenRetention),
 		},
 		{`DELETE FROM login.visit_salts WHERE day < $1`, Day(now).Format(time.DateOnly)},
 		{

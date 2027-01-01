@@ -348,6 +348,69 @@ form.email {
   padding-right: 0;
 }
 
+/* The personal tokens. */
+
+.tokens {
+  list-style: none;
+  padding: 0;
+}
+
+.tokens li {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.tokens div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.token-form,
+.token-form fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.token-form fieldset {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.token-form .scope {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.token-form .scope input {
+  appearance: auto;
+  flex: none;
+  accent-color: var(--primary);
+}
+
+.token-text {
+  width: 100%;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+
+.token-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0;
+}
+
+.token-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 /* On a phone the date gives its place to the account. */
 @media (width < 34rem) {
   .id-used {

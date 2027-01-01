@@ -2,8 +2,8 @@ package web
 
 import "time"
 
-// AccountPage is the account page: profile, avatar, sign-in methods, data
-// and sessions.
+// AccountPage is the account page: profile, avatar, sign-in methods, personal
+// tokens, data and sessions.
 templ AccountPage(v AccountView) {
 	@page("Your account", &v.Me) {
 		if v.Notice != "" {
@@ -101,6 +101,9 @@ templ AccountPage(v AccountView) {
 				}
 			}
 		</section>
+		if v.Tokens != nil {
+			@tokensSection(v.Tokens, v.Fresh, v.ReAuthURL)
+		}
 		<section class="panel">
 			<h2>Your data</h2>
 			<p><a class="button" href="/account/export" download={ brandOf(ctx).ExportFile }>Download my data (JSON)</a></p>
@@ -117,6 +120,9 @@ templ AccountPage(v AccountView) {
 					<button type="submit">Sign out everywhere</button>
 				</form>
 			</div>
+			if v.Tokens != nil {
+				<p class="muted">Sign out everywhere also revokes your personal tokens.</p>
+			}
 		</section>
 		<section class="panel danger">
 			<h2>Delete account</h2>

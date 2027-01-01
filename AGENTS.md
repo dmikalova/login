@@ -8,6 +8,8 @@ are in `docs/adr/0004-site-data-in-export-and-delete.md`. The site roles are
 in `docs/adr/0005-site-roles-in-the-token.md`. The site roles from Discord
 roles are in `docs/adr/0007-site-roles-from-discord-roles.md`. The second
 domain, mklv.tech, is in `docs/adr/0008-a-second-domain-with-its-own-sessions.md`.
+The personal tokens of the programs are in
+`docs/adr/0009-personal-tokens-with-a-scope.md`.
 
 ## Validation
 
@@ -29,7 +31,7 @@ errors and Content Security Policy errors.
 | `internal/store`        | The Store interface, Postgres, and Memory for tests          |
 | `internal/seal`         | The keys derived from the KEK: seal, open, MAC, token hash   |
 | `internal/keys`         | The signing keys: rotation, JWKS, signing                    |
-| `internal/auth`         | The account rules: sign-in, merge, link, sessions, email     |
+| `internal/auth`         | The account rules: sign-in, link, sessions, tokens, email    |
 | `internal/oauth`        | Google (OIDC) and Discord (OAuth 2)                          |
 | `internal/pow`          | The proof-of-work challenge of the email form                |
 | `internal/mail`         | Amazon SES                                                   |
@@ -47,8 +49,14 @@ errors and Content Security Policy errors.
 ## Rules
 
 - **Keep `client` on the standard library.** Every site imports it.
-- **Store no raw token.** Store the SHA-256 hash of a refresh token, an
-  email token and a used challenge.
+- **Store no raw token.** Store the SHA-256 hash of a refresh token, a
+  personal token, an email token and a used challenge.
+- **A token with a scope is never a session (ADR 0009).** Keep its own type,
+  its own audience and no session ID. Do not add the admin flag or the roles
+  to `client.ScopedClaims`. Only `client.RequireScope` accepts it. Do not
+  change `released` in `client/scope_test.go`.
+- **Put a new token of a program in `personal_tokens`.** Add a scope to
+  `client.Scopes` for it. Do not put it in `sessions`.
 - **No secret in a log, an error or a URL.** The email link is the one
   token in a URL; its page does not use it on GET.
 - **No signature-skipping fallback.** A token that fails a check is not
