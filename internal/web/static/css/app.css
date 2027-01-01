@@ -44,7 +44,8 @@ select {
   font: inherit;
 }
 
-input {
+/* mklv-ui draws a radio and a checkbox. */
+input:where(:not([type="radio"], [type="checkbox"])) {
   background: var(--surface-container-highest);
   color: var(--on-surface);
   border: 1px solid var(--outline);
@@ -386,12 +387,6 @@ form.email {
   display: flex;
   gap: 0.5rem;
   align-items: baseline;
-}
-
-.token-form .token-choice input {
-  appearance: auto;
-  flex: none;
-  accent-color: var(--primary);
 }
 
 .token-form .custom-day,
