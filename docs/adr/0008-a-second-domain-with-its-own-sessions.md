@@ -160,5 +160,6 @@ deploy or a rollback signs nobody out of keyforge.cards.
   site on mklv.tech must put each page behind its own role.
 - The saved theme of keyforge.cards does not apply on mklv.tech. That domain
   has other themes, and keeps the choice in the cookie `mklv-theme`.
-- The privacy policy must name mklv.tech and the `mklv_*` cookies before
-  other people use the domain.
+- Each domain has its own privacy policy and terms. The policy of mklv.tech
+  names the `mklv_*` cookies. The common text is the `legal` package of
+  mklv-ui.
