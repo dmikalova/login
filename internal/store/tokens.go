@@ -19,7 +19,13 @@ type PersonalToken struct {
 	CreatedAt time.Time
 	// LastUsedAt is the time of the last trade, or zero.
 	LastUsedAt time.Time
-	ExpiresAt  time.Time
+	// ExpiresAt is zero for a token that never ends.
+	ExpiresAt time.Time
+}
+
+// Ended reports whether the token is past its end.
+func (t PersonalToken) Ended(now time.Time) bool {
+	return !t.ExpiresAt.IsZero() && !now.Before(t.ExpiresAt)
 }
 
 // PersonalTokenRetention keeps an expired token on the account page, so the
@@ -39,6 +45,10 @@ func (m *Memory) CreatePersonalToken(_ context.Context, t PersonalToken, hash []
 
 	if _, ok := m.users[t.UserID]; !ok {
 		return ErrNotFound
+	}
+
+	if slices.ContainsFunc(m.tokens, func(mt memToken) bool { return mt.t.ID == t.ID }) {
+		return ErrConflict
 	}
 
 	m.tokens = append(m.tokens, memToken{t: t, hash: string(hash)})
@@ -76,7 +86,7 @@ func (m *Memory) UsePersonalToken(
 	defer m.mu.Unlock()
 
 	for i, mt := range m.tokens {
-		if mt.hash == string(hash) && now.Before(mt.t.ExpiresAt) {
+		if mt.hash == string(hash) && !mt.t.Ended(now) {
 			m.tokens[i].t.LastUsedAt = now
 
 			return m.tokens[i].t, nil

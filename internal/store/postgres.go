@@ -273,9 +273,9 @@ func scanUser(row pgx.Row) (User, error) {
 	return u, err
 }
 
-// validID reports whether s has the form of a UUID, so a query never casts
+// ValidID reports whether s has the form of a UUID, so a query never casts
 // a bad string.
-func validID(s string) bool {
+func ValidID(s string) bool {
 	if len(s) != 36 {
 		return false
 	}
@@ -297,7 +297,7 @@ func validID(s string) bool {
 
 // User implements Store.
 func (p *Postgres) User(ctx context.Context, id string) (User, error) {
-	if !validID(id) {
+	if !ValidID(id) {
 		return User{}, ErrNotFound
 	}
 
@@ -306,7 +306,7 @@ func (p *Postgres) User(ctx context.Context, id string) (User, error) {
 
 // SetRoles implements Store.
 func (p *Postgres) SetRoles(ctx context.Context, userID string, roles []string) error {
-	if !validID(userID) {
+	if !ValidID(userID) {
 		return ErrNotFound
 	}
 
@@ -329,7 +329,7 @@ func (p *Postgres) SetRoles(ctx context.Context, userID string, roles []string) 
 
 // SetSetting implements Store.
 func (p *Postgres) SetSetting(ctx context.Context, userID, key, value string) error {
-	if !validID(userID) {
+	if !ValidID(userID) {
 		return ErrNotFound
 	}
 
@@ -403,7 +403,7 @@ func (p *Postgres) Identities(ctx context.Context, userID string) ([]Identity, e
 // DeleteIdentity implements Store. The delete and the count are one
 // statement, so two deletes at once cannot remove the last two identities.
 func (p *Postgres) DeleteIdentity(ctx context.Context, userID, identityID string) error {
-	if !validID(identityID) || !validID(userID) {
+	if !ValidID(identityID) || !ValidID(userID) {
 		return ErrNotFound
 	}
 
@@ -447,7 +447,7 @@ func (p *Postgres) DeleteIdentity(ctx context.Context, userID, identityID string
 // the sessions, the refresh tokens, the personal tokens and the link tokens.
 // The email tokens of the user's addresses go in the same transaction.
 func (p *Postgres) DeleteUser(ctx context.Context, id string) error {
-	if !validID(id) {
+	if !ValidID(id) {
 		return ErrNotFound
 	}
 
@@ -483,7 +483,7 @@ func (p *Postgres) FindUsers(ctx context.Context, query string) ([]User, error) 
 		err  error
 	)
 
-	if validID(q) {
+	if ValidID(q) {
 		rows, err = p.pool.Query(ctx, `SELECT `+userCols+` FROM login.users WHERE id = $1`, q)
 	} else {
 		rows, err = p.pool.Query(ctx,
@@ -578,7 +578,7 @@ func scanSession(row pgx.Row) (Session, error) {
 
 // Session implements Store.
 func (p *Postgres) Session(ctx context.Context, id string) (Session, error) {
-	if !validID(id) {
+	if !ValidID(id) {
 		return Session{}, ErrNotFound
 	}
 
@@ -729,7 +729,7 @@ func (p *Postgres) UseLongToken(
 
 // RevokeSession implements Store.
 func (p *Postgres) RevokeSession(ctx context.Context, id string, now time.Time) error {
-	if !validID(id) {
+	if !ValidID(id) {
 		return nil
 	}
 

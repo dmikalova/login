@@ -152,3 +152,76 @@ func TestPersonalTokenCleanup(t *testing.T) {
 		})
 	}
 }
+
+// TestPersonalTokenWithoutEnd checks that a zero ExpiresAt is no end, and not
+// an end in the past.
+func TestPersonalTokenWithoutEnd(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			u, _ := newUser(t, s, ProviderGoogle, "g-patn", "patn@example.com", true)
+			made := newToken(t, s, u.ID, "pat-n", t0, time.Time{})
+			later := t0.AddDate(50, 0, 0)
+
+			if made.Ended(later) {
+				t.Error("the token ended")
+			}
+
+			if err := s.Cleanup(ctx, later); err != nil {
+				t.Fatal(err)
+			}
+
+			got, err := s.UsePersonalToken(ctx, hash("pat-n"), later)
+			if err != nil || !got.ExpiresAt.IsZero() || !got.LastUsedAt.Equal(later) {
+				t.Fatalf("use %+v, %v", got, err)
+			}
+
+			l, err := s.PersonalTokens(ctx, u.ID)
+			if err != nil || len(l) != 1 || !l[0].ExpiresAt.IsZero() {
+				t.Fatalf("list %+v, %v", l, err)
+			}
+
+			if got, err := s.DeletePersonalToken(ctx, u.ID, made.ID); err != nil ||
+				!got.ExpiresAt.IsZero() {
+				t.Fatalf("revoke %+v, %v", got, err)
+			}
+
+			if _, err := s.UsePersonalToken(
+				ctx,
+				hash("pat-n"),
+				later,
+			); !errors.Is(
+				err,
+				ErrNotFound,
+			) {
+				t.Errorf("use after the revoke: %v", err)
+			}
+		})
+	}
+}
+
+// TestPersonalTokenSameID checks that one ID makes one token.
+func TestPersonalTokenSameID(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			u, _ := newUser(t, s, ProviderGoogle, "g-pati", "pati@example.com", true)
+			made := newToken(t, s, u.ID, "pat-1", t0, t0.Add(time.Hour))
+
+			if err := s.CreatePersonalToken(
+				ctx,
+				made,
+				hash("pat-2"),
+			); !errors.Is(
+				err,
+				ErrConflict,
+			) {
+				t.Errorf("the same ID again: %v", err)
+			}
+
+			if _, err := s.UsePersonalToken(ctx, hash("pat-2"), t0); !errors.Is(err, ErrNotFound) {
+				t.Errorf("use of the second text: %v", err)
+			}
+		})
+	}
+}

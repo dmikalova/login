@@ -56,7 +56,10 @@ errors and Content Security Policy errors.
   to `client.ScopedClaims`. Only `client.RequireScope` accepts it. Do not
   change `released` in `client/scope_test.go`.
 - **Put a new token of a program in `personal_tokens`.** Add a scope to
-  `client.Scopes` for it. Do not put it in `sessions`.
+  `client.Scopes` for it. Do not put it in `sessions`. The agents of the owner
+  use these tokens too. Do not add a Google identity for them.
+- **A zero `store.PersonalToken.ExpiresAt` is a token that never ends.** Use
+  `Ended` to check the end. Do not compare the time.
 - **No secret in a log, an error or a URL.** The email link is the one
   token in a URL; its page does not use it on GET.
 - **No signature-skipping fallback.** A token that fails a check is not

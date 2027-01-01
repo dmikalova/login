@@ -236,7 +236,8 @@ type ExportToken struct {
 	Scope      string     `json:"scope"`
 	CreatedAt  time.Time  `json:"created_at"`
 	LastUsedAt *time.Time `json:"last_used_at,omitempty"`
-	ExpiresAt  time.Time  `json:"expires_at"`
+	// ExpiresAt is null for a token that never ends.
+	ExpiresAt *time.Time `json:"expires_at"`
 }
 
 // ExportFeedback is one feedback message with a follow-up to the user.
@@ -334,11 +335,16 @@ func (s *Service) Export(ctx context.Context, userID string) (Export, error) {
 
 	for _, t := range tokens {
 		e := ExportToken{
-			Name: t.Name, Scope: t.Scope, CreatedAt: t.CreatedAt, ExpiresAt: t.ExpiresAt,
+			Name: t.Name, Scope: t.Scope, CreatedAt: t.CreatedAt,
 		}
 		if !t.LastUsedAt.IsZero() {
 			used := t.LastUsedAt
 			e.LastUsedAt = &used
+		}
+
+		if !t.ExpiresAt.IsZero() {
+			end := t.ExpiresAt
+			e.ExpiresAt = &end
 		}
 
 		out.Tokens = append(out.Tokens, e)

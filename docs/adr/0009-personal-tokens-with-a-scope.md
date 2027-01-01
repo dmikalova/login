@@ -9,15 +9,23 @@ tasks.mklv.tech (tasks ADR 0002). They cannot use a browser session. A session
 has all the rights of the user: it can change the account, and it can carry
 the admin flag.
 
+The agents of the owner are programs too. A Google service account can
+identify them, but it cannot identify the programs of another user. Two
+systems need two sets of rules in each site.
+
 The service already has a long token for the Amasser extension. That token is
 a row of `sessions`, and it gives the full access token of a session.
 
 ## Decision
 
 **A user makes a personal token on the account page. The token has a name, one
-scope and an end date. A program trades it for an access token of 15 minutes
-that has the scope. That access token is a different type of token. Only a
-route that asks for the scope accepts it.**
+scope and an optional end date. The default is 90 days. A program trades the
+token for an access token of 15 minutes that has the scope. That access token
+is a different type of token. Only a route that asks for the scope accepts
+it.**
+
+**This is the one token system for all users. The agents of the owner use the
+same personal tokens. They have no Google identity for the sites.**
 
 ### The personal token
 
@@ -29,12 +37,43 @@ route that asks for the scope accepts it.**
 - To make a token, the user needs a sign-in in the last 15 minutes (step-up).
   To revoke a token, the user needs only a session, so that a leaked token
   stops fast.
-- The end date is at most 365 days away. The token works until the end of that
-  day in UTC. A user has at most 50 tokens that work.
+- A user has at most 50 tokens that work. A token without an end counts.
 - A revoke deletes the row. An expired token stays on the page for 30 days.
 - The audit log has `token.create` and `token.revoke` with the token ID and
   the scope. It does not have the name, because the log stays after an account
   delete.
+
+### The end of a token
+
+The form has these choices: 30 days, 90 days, 365 days, a custom date and "No
+expiration". The form starts with 90 days.
+
+- A token with an end works until the end of its last day in UTC.
+- A token with no end has no value in `expires_at`. It works until the user
+  revokes it, presses "Sign out everywhere", deletes the account or loses the
+  site role. The cleanup keeps it.
+- The form says what the risk is: if the token leaks, a person who finds it
+  can use the data until the user revokes it.
+- The service asks for the explicit choice "No expiration". A missing or bad
+  date gives an error, so a mistake cannot make a token without an end.
+- A custom date has no maximum. A maximum does not protect a user who can pick
+  "No expiration". It only moves a user who wants two years to a token with no
+  end, which is worse. The one limit is the year 9999, because the JSON of the
+  export cannot hold a later year.
+- The page shows the last use of each token, so the user can find a token that
+  nothing uses. The service does not end a token because of no use.
+
+### A form makes one token
+
+The answer to the form is the page with the token, and not a redirect. A
+redirect would need the token in a URL, a cookie or the store. So a reload
+sends the form again.
+
+Each form has the ID of the token that it makes. The ID is random and it is
+not a secret. The primary key of the table refuses the same ID a second time,
+and the user goes to the account page with a message. The reload cannot show
+the token again. After a revoke, the ID is free, and the old form can make a
+token again.
 
 ### The scopes
 
@@ -49,6 +88,9 @@ one site role.
 - The login host of the domain makes and trades the token. A domain without a
   scope has no section on the account page, no form route and no trade route.
   Today that is keyforge.cards.
+- An admin has the site roles of mklv.tech without a stored role (ADR 0008). So
+  an admin can make and trade a token. The token stops when the admin right
+  ends.
 - A user without the role cannot make the token. The service checks the role
   again at each trade. If the user gets the role back, the token works again.
 
@@ -60,7 +102,7 @@ one site role.
 - The service reads the token from the form body only. A log keeps the URL.
 - The personal token does not rotate. Two programs can use one token at the
   same time, and a program can lose an answer.
-- The access token never lives longer than the personal token.
+- The access token never lives past the end of the personal token.
 - A token that is unknown, revoked, expired or from another domain gets
   `invalid_grant`.
 - The limit is 30 trades at once for each IP address, and then one trade each
@@ -110,7 +152,7 @@ the `sessions` table of the extension token, for these reasons:
 - The refresh endpoint accepts each token of `sessions`. A stolen personal
   token in the refresh cookie would become a full browser session. A new check
   in the code cannot stop an old version that still runs during a deploy.
-- A session has no name, no scope and no fixed end.
+- A session has no name and no scope. Its end moves with each refresh.
 
 `personal_tokens` is the model for each new token of a program. T-35 adds a
 connect page for a browser extension. It can add a scope of keyforge.cards to
@@ -126,7 +168,8 @@ stays as it is until then.
   minute. The account page of mklv.tech says what the button does.
 - "Sign out" keeps the tokens.
 - An account delete deletes the tokens.
-- The data export has the name, the scope and the times of each token.
+- The data export has the name, the scope and the times of each token. The end
+  is `null` for a token with no end.
 
 ### The database
 
@@ -143,6 +186,9 @@ read the table, so a rollback is safe. The sessions stay valid.
 | The site asks login for each request        | It makes each request slow, and login a single point of failure     |
 | `Middleware` accepts scopes from its config | One setting would open each route of the site, also the page routes |
 | Keep the tokens on "Sign out everywhere"    | A thief who made a token keeps the access                           |
+| A Google identity for the owner's agents    | It is a second system, and another user cannot use it               |
+| An end date for each token                  | The owner does not want to replace a token each year                |
+| An end after a period without use           | A program that runs rarely would stop without a clear cause         |
 
 ## Consequences
 
@@ -152,8 +198,10 @@ read the table, so a rollback is safe. The sessions stay valid.
   its access token uses the site up to 15 minutes after it.
 - During a deploy, an old instance that gets "Sign out everywhere" does not
   revoke the tokens. Press it again after the deploy.
-- If the user loads the page of a new token again, the browser sends the form
-  again and makes a second token.
+- A token with no end that leaks gives access until the user sees it. The
+  scope, the last use and the fast revoke are the controls.
+- If the user goes back to the old form and sends it again, the service refuses
+  it. The account page then has a new form.
 - A new scope needs a release of `client`, a deploy of login and an update of
   the site.
 - A site that accepts both scopes on a route must check `User.Scope`.

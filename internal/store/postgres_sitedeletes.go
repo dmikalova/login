@@ -14,7 +14,7 @@ func (p *Postgres) AddSiteDeletes(
 	sites []string,
 	now time.Time,
 ) error {
-	if !validID(userID) {
+	if !ValidID(userID) {
 		return ErrNotFound
 	}
 
@@ -55,7 +55,7 @@ func (p *Postgres) SiteDeletes(
 
 // FinishSiteDelete implements Store.
 func (p *Postgres) FinishSiteDelete(ctx context.Context, userID, site string) error {
-	if !validID(userID) {
+	if !ValidID(userID) {
 		return ErrNotFound
 	}
 
@@ -67,7 +67,7 @@ func (p *Postgres) FinishSiteDelete(ctx context.Context, userID, site string) er
 
 // FailSiteDelete implements Store.
 func (p *Postgres) FailSiteDelete(ctx context.Context, d SiteDelete) error {
-	if !validID(d.UserID) {
+	if !ValidID(d.UserID) {
 		return ErrNotFound
 	}
 

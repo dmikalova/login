@@ -759,7 +759,7 @@ func (m *Memory) Cleanup(_ context.Context, now time.Time) error {
 	}
 
 	m.dropTokens(func(t PersonalToken) bool {
-		return t.ExpiresAt.Add(PersonalTokenRetention).Before(now)
+		return t.Ended(now.Add(-PersonalTokenRetention))
 	})
 
 	today := Day(now).Format(time.DateOnly)

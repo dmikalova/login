@@ -31,7 +31,7 @@ func (p *Postgres) AddInboxItem(ctx context.Context, it InboxItem) (int64, error
 	}
 
 	var account *string
-	if validID(it.AccountID) {
+	if ValidID(it.AccountID) {
 		account = &it.AccountID
 	}
 
@@ -100,7 +100,7 @@ func (p *Postgres) InboxItems(ctx context.Context, f InboxFilter, limit int) ([]
 
 // InboxItemsFor implements Store.
 func (p *Postgres) InboxItemsFor(ctx context.Context, accountID string) ([]InboxItem, error) {
-	if !validID(accountID) {
+	if !ValidID(accountID) {
 		return nil, nil
 	}
 
@@ -134,7 +134,7 @@ func (p *Postgres) ResolveInboxItem(ctx context.Context, id int64, by string, at
 	if !at.IsZero() {
 		when = &at
 
-		if validID(by) {
+		if ValidID(by) {
 			who = &by
 		}
 	}

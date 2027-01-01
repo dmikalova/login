@@ -229,10 +229,11 @@ table "refresh_tokens" {
   }
 }
 
-# The personal tokens: a user makes one for a program, with a scope and an
-# end date (ADR 0009). token_hash is the SHA-256 hash of the token, with the
-# tag of its domain. A revoke deletes the row. last_used_at is the time of the
-# last trade for an access token. Cleanup deletes a row 30 days after its end.
+# The personal tokens: a user makes one for a program, with a scope (ADR 0009).
+# token_hash is the SHA-256 hash of the token, with the tag of its domain. A
+# revoke deletes the row. last_used_at is the time of the last trade for an
+# access token. A token with no expires_at never ends. Cleanup deletes a row
+# 30 days after its end.
 #
 # They are not rows of sessions: a token of that table can become a browser
 # session through the refresh endpoint.
@@ -270,7 +271,7 @@ table "personal_tokens" {
   }
   column "expires_at" {
     type = timestamptz
-    null = false
+    null = true
   }
 
   primary_key {

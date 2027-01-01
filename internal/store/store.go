@@ -230,7 +230,7 @@ type Store interface {
 	RevokeUserSessions(ctx context.Context, userID string, now time.Time) error
 
 	// CreatePersonalToken stores a personal token with the hash of its text.
-	// An unknown user gives ErrNotFound.
+	// An unknown user gives ErrNotFound, and a known ID gives ErrConflict.
 	CreatePersonalToken(ctx context.Context, t PersonalToken, hash []byte) error
 	// PersonalTokens returns the personal tokens of a user, also the expired
 	// ones, the newest first.
@@ -332,9 +332,10 @@ type Store interface {
 	DeleteDiscordRoleLink(ctx context.Context, l DiscordRoleLink) error
 
 	// Cleanup deletes the expired tokens, challenges and sessions, the
-	// personal tokens after PersonalTokenRetention, the salts of the past days, the page views after PageViewRetention, the
-	// query errors after QueryErrorRetention, and
-	// the inbox items resolved before InboxRetention.
+	// personal tokens PersonalTokenRetention after their end, the salts of
+	// the past days, the page views after PageViewRetention, the query errors
+	// after QueryErrorRetention, and the inbox items resolved before
+	// InboxRetention.
 	Cleanup(ctx context.Context, now time.Time) error
 }
 

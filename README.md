@@ -18,7 +18,8 @@ Cloud Run.
 - One pool of accounts for both domains, with a session for each domain. A
   sign-in on one domain does not sign the person in on the other.
 - Personal tokens with a scope, for a command line tool or an agent, on
-  login.mklv.tech.
+  login.mklv.tech. All users have the same system, and the agents of the owner
+  use it too.
 - No third-party script, no consent banner. Accounts are for people 13 and
   over.
 
@@ -207,7 +208,8 @@ dialog calls the JSON API of the login service with
 ### A command line tool with a personal token
 
 The user makes the token on `login.mklv.tech/account`. The token starts with
-`mklv_pat_`. It has a name, a scope and a last day.
+`mklv_pat_`. It has a name, a scope and a last day. The default is 90 days. A
+token can also have no expiration: it then works until the user revokes it.
 
 | Scope          | Access on tasks.mklv.tech             |
 | -------------- | ------------------------------------- |

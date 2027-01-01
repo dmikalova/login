@@ -116,10 +116,20 @@ type TokensView struct {
 	Rows []TokenRow
 	// Scopes are the scopes that the user can give.
 	Scopes []ScopeChoice
-	// FirstDay, DefaultDay and LastDay are the limits and the start value of
-	// the end date, such as 2027-03-31.
-	FirstDay, DefaultDay, LastDay string
-	MaxName                       int
+	// FormID is the ID of the token that the form makes, so the form makes
+	// only one.
+	FormID   string
+	Expiries []ExpiryChoice
+	// DefaultDay is the start value of the custom date, such as 2027-03-31.
+	DefaultDay string
+	MaxName    int
+}
+
+// ExpiryChoice is one lifetime of the form of a new token.
+type ExpiryChoice struct {
+	Days    int
+	LastDay string
+	Default bool
 }
 
 // TokenRow is one personal token.
@@ -129,10 +139,13 @@ type TokenRow struct {
 	Scope string
 	// LastUsed is zero for a token without a use.
 	LastUsed time.Time
-	// LastDay is the last UTC day of the token.
+	// LastDay is the last UTC day of the token, or zero if it never ends.
 	LastDay time.Time
 	Ended   bool
 }
+
+// Never reports whether the token never ends.
+func (t TokenRow) Never() bool { return t.LastDay.IsZero() }
 
 // LastUsedText is the time of the last use for people to read.
 func (t TokenRow) LastUsedText() string {

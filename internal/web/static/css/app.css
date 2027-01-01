@@ -382,16 +382,28 @@ form.email {
   border-radius: var(--radius);
 }
 
-.token-form .scope {
+.token-form .token-choice {
   display: flex;
   gap: 0.5rem;
   align-items: baseline;
 }
 
-.token-form .scope input {
+.token-form .token-choice input {
   appearance: auto;
   flex: none;
   accent-color: var(--primary);
+}
+
+.token-form .custom-day,
+.token-form p.fine {
+  margin: 0;
+  padding-inline-start: 1.6rem;
+}
+
+/* A hidden field blocks the form if it is not valid, so the date has no limits
+   here. The server checks it. */
+.token-form:not(:has([value="date"]:checked)) .custom-day {
+  display: none;
 }
 
 .token-text {

@@ -52,8 +52,28 @@ func setRoles(t *testing.T, h *harness, userID string, roles ...string) {
 }
 
 func tokenForm(name, scope, day string) url.Values {
-	return url.Values{"name": {name}, "scope": {scope}, "last_day": {day}}
+	return url.Values{"name": {name}, "scope": {scope}, "expires": {"date"}, "last_day": {day}}
 }
+
+// expiryForm asks for a token with a choice of the list, such as "90".
+func expiryForm(choice string) url.Values {
+	return url.Values{"name": {"x"}, "scope": {client.ScopeTasks}, "expires": {choice}}
+}
+
+// tokenOf returns the text of the token on the page of a new token.
+func tokenOf(t *testing.T, w *httptest.ResponseRecorder) string {
+	t.Helper()
+
+	token := patRe.FindString(w.Body.String())
+	if w.Code != http.StatusOK || token == "" {
+		t.Fatalf("make a token: %d %s", w.Code, w.Header().Get("Location"))
+	}
+
+	return token
+}
+
+// mklvService is the service of mklv.tech in the harness.
+func mklvService(h *harness) *auth.Service { return h.srv.others[0].svc }
 
 // makeToken makes a personal token on the account page and returns its text.
 func (b *browser) makeToken(name, scope string) string {
@@ -61,10 +81,7 @@ func (b *browser) makeToken(name, scope string) string {
 
 	w := b.post(mklvAccount+"/tokens", tokenForm(name, scope, "2026-12-31"))
 
-	token := patRe.FindString(w.Body.String())
-	if w.Code != http.StatusOK || token == "" {
-		b.t.Fatalf("make a token: %d %s", w.Code, w.Header().Get("Location"))
-	}
+	token := tokenOf(b.t, w)
 
 	if w.Header().Get("Cache-Control") != "no-store" {
 		b.t.Errorf("a cache can keep the page of the token: %v", w.Header())
@@ -129,7 +146,8 @@ func TestPersonalTokenLife(t *testing.T) {
 
 	if page := b.get(mklvAccount).Body.String(); !strings.Contains(page, "Personal tokens") ||
 		!strings.Contains(page, `value="tasks:agents"`) ||
-		!strings.Contains(page, `max="2027-12-03"`) {
+		!strings.Contains(page, `value="90" required checked`) ||
+		!strings.Contains(page, `value="never"`) {
 		t.Fatal("the account page has no form for a token")
 	}
 
@@ -196,6 +214,10 @@ func TestPersonalTokenLife(t *testing.T) {
 	for _, e := range log {
 		actions = append(actions, e.Action)
 
+		if strings.HasPrefix(e.Action, "token.") && e.Detail[store.AuditDomain] != "mklv.tech" {
+			t.Errorf("%s has no domain: %v", e.Action, e.Detail)
+		}
+
 		if strings.Contains(fmt.Sprint(e.Detail), "laptop") {
 			t.Errorf("the audit log has the name: %v", e.Detail)
 		}
@@ -215,14 +237,17 @@ func TestPersonalTokenRefusals(t *testing.T) {
 		form url.Values
 		code string
 	}{
-		"no name":             {tokenForm("  ", "tasks", "2026-12-31"), "tname"},
-		"a long name":         {tokenForm(strings.Repeat("a", 61), "tasks", "2026-12-31"), "tname"},
-		"an unknown scope":    {tokenForm("x", "admin", "2026-12-31"), "tscope"},
-		"no scope":            {tokenForm("x", "", "2026-12-31"), "tscope"},
-		"two scopes":          {tokenForm("x", "tasks tasks:agents", "2026-12-31"), "tscope"},
-		"no end":              {tokenForm("x", "tasks", ""), "tend"},
-		"an end in the past":  {tokenForm("x", "tasks", "2026-12-02"), "tend"},
-		"an end after a year": {tokenForm("x", "tasks", "2027-12-05"), "tend"},
+		"no name":               {tokenForm("  ", "tasks", "2026-12-31"), "tname"},
+		"a long name":           {tokenForm(strings.Repeat("a", 61), "tasks", "2026-12-31"), "tname"},
+		"an unknown scope":      {tokenForm("x", "admin", "2026-12-31"), "tscope"},
+		"no scope":              {tokenForm("x", "", "2026-12-31"), "tscope"},
+		"two scopes":            {tokenForm("x", "tasks tasks:agents", "2026-12-31"), "tscope"},
+		"no end":                {tokenForm("x", "tasks", ""), "tend"},
+		"an end in the past":    {tokenForm("x", "tasks", "2026-12-02"), "tend"},
+		"no choice of the end":  {expiryForm(""), "tend"},
+		"a choice off the list": {expiryForm("91"), "tend"},
+		"a custom end, no date": {expiryForm("date"), "tend"},
+		"an end in year 10000":  {tokenForm("x", "tasks", "9999-12-31"), "tend"},
 	} {
 		w := b.post(mklvAccount+"/tokens", test.form)
 		if loc := w.Header().Get("Location"); loc != "/account?e="+test.code {
@@ -270,14 +295,162 @@ func TestPersonalTokenRefusals(t *testing.T) {
 	}
 }
 
+// TestPersonalTokenExpiry checks each choice of the form.
+func TestPersonalTokenExpiry(t *testing.T) {
+	for choice, want := range map[string]time.Time{
+		"30":    time.Date(2027, 1, 3, 0, 0, 0, 0, time.UTC),
+		"90":    time.Date(2027, 3, 4, 0, 0, 0, 0, time.UTC),
+		"365":   time.Date(2027, 12, 4, 0, 0, 0, 0, time.UTC),
+		"never": {},
+	} {
+		h := newDomainHarness(t)
+		b, userID := signInTasks(t, h)
+		tokenOf(t, b.post(mklvAccount+"/tokens", expiryForm(choice)))
+
+		l, err := h.store.PersonalTokens(context.Background(), userID)
+		if err != nil || len(l) != 1 || !l[0].ExpiresAt.Equal(want) {
+			t.Errorf("%s: %+v, %v, want the end %v", choice, l, err, want)
+		}
+	}
+
+	// A custom date has no maximum.
+	h := newDomainHarness(t)
+	b, userID := signInTasks(t, h)
+	tokenOf(t, b.post(mklvAccount+"/tokens", tokenForm("x", "tasks", "2036-12-31")))
+
+	if l, _ := h.store.PersonalTokens(context.Background(), userID); len(l) != 1 ||
+		l[0].ExpiresAt.Year() != 2037 {
+		t.Errorf("a custom date in ten years: %+v", l)
+	}
+}
+
+func TestPersonalTokenWithoutEnd(t *testing.T) {
+	h := newDomainHarness(t)
+	b, userID := signInTasks(t, h)
+
+	w := b.post(mklvAccount+"/tokens", expiryForm("never"))
+	token := tokenOf(t, w)
+
+	if !bytes.Contains(w.Body.Bytes(), []byte("Never expires")) {
+		t.Error("the page of the new token does not say that it never expires")
+	}
+
+	// The access token has its usual life, now and after many years.
+	for _, at := range []time.Time{t0.Add(3 * time.Minute), t0.AddDate(20, 0, 0)} {
+		*h.now = at
+
+		code, got := trade(t, h, mklvBase, refreshGrant(token))
+		if code != http.StatusOK || got["expires_in"] != 900.0 {
+			t.Errorf("trade at %v: %d %v", at, code, got)
+		}
+	}
+
+	*h.now = t0.Add(5 * time.Minute)
+
+	page := b.get(mklvAccount).Body.String()
+	for _, want := range []string{"Never expires.", "Last used: 2046-12-03 12:00"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the account page has no %q", want)
+		}
+	}
+
+	if strings.Contains(page, "0001-01-01") || strings.Contains(page, "Ended after") {
+		t.Error("the account page shows an end")
+	}
+
+	body := b.get(mklvAccount + "/export").Body.String()
+	if !strings.Contains(body, `"expires_at": null`) {
+		t.Errorf("the export has no empty end: %s", body)
+	}
+
+	tokens, _ := h.store.PersonalTokens(context.Background(), userID)
+	b.post(mklvAccount+"/tokens/revoke", url.Values{"id": {tokens[0].ID}})
+	wantNoTrade(t, h, "a revoked token without an end", token)
+}
+
+// TestReloadMakesNoSecondToken sends the form of one page two times, as a
+// reload of the page of the new token does.
+func TestReloadMakesNoSecondToken(t *testing.T) {
+	h := newDomainHarness(t)
+	b, userID := signInTasks(t, h)
+	idRe := regexp.MustCompile(`name="form" value="([0-9a-f-]{36})"`)
+
+	form := func() url.Values {
+		m := idRe.FindStringSubmatch(b.get(mklvAccount).Body.String())
+		if m == nil {
+			t.Fatal("the form has no ID")
+		}
+
+		f := expiryForm("90")
+		f.Set("form", m[1])
+
+		return f
+	}
+
+	first := form()
+	token := tokenOf(t, b.post(mklvAccount+"/tokens", first))
+
+	w := b.post(mklvAccount+"/tokens", first)
+	if w.Header().Get("Location") != "/account?e=tagain" || patRe.MatchString(w.Body.String()) {
+		t.Errorf("the same form again: %d %v", w.Code, w.Header())
+	}
+
+	if l, _ := h.store.PersonalTokens(context.Background(), userID); len(l) != 1 {
+		t.Errorf("%d tokens after the reload, want 1", len(l))
+	}
+
+	mustTrade(t, h, token)
+
+	// The page has a new form, which makes a second token.
+	tokenOf(t, b.post(mklvAccount+"/tokens", form()))
+}
+
+// TestAdminTokenWithoutStoredRole checks that the roles of an admin also give
+// the scopes, and only while the user is an admin.
+func TestAdminTokenWithoutStoredRole(t *testing.T) {
+	h := newDomainHarness(t)
+	b, userID := signInTasks(t, h)
+	setRoles(t, h, userID)
+
+	svc := mklvService(h)
+	svc.Config.AdminRoles = client.MklvRoles
+
+	w := b.post(mklvAccount+"/tokens", expiryForm("90"))
+	if w.Header().Get("Location") != "/account?e=tscope" {
+		t.Fatalf("before the admin right: %d %v", w.Code, w.Header())
+	}
+
+	svc.Config.Admins = []string{userID}
+
+	if page := b.get(mklvAccount).Body.String(); !strings.Contains(page, `value="tasks"`) {
+		t.Error("an admin sees no scope")
+	}
+
+	token := b.makeToken("x", client.ScopeTasks)
+	mustTrade(t, h, token)
+
+	svc.Config.Admins = nil
+
+	wantNoTrade(t, h, "a former admin", token)
+
+	w = b.post(mklvAccount+"/tokens", expiryForm("90"))
+	if w.Header().Get("Location") != "/account?e=tscope" {
+		t.Errorf("after the admin right: %d %v", w.Code, w.Header())
+	}
+}
+
 func TestPersonalTokenLimit(t *testing.T) {
 	h := newDomainHarness(t)
 	b, userID := signInTasks(t, h)
 
 	for i := range auth.MaxTokens + 3 {
 		end := t0.Add(time.Hour)
-		if i < 3 {
+
+		switch {
+		case i < 3:
 			end = t0.Add(-time.Hour) // An expired token does not count.
+		case i < 6:
+			end = time.Time{} // A token without an end counts.
 		}
 
 		_ = h.store.CreatePersonalToken(context.Background(), store.PersonalToken{

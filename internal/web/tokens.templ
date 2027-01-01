@@ -20,7 +20,9 @@ templ tokensSection(v *TokensView, fresh bool, reAuthURL string) {
 						<div>
 							<strong>{ t.Name }</strong> <code>{ t.Scope }</code>
 							<p class="fine">
-								if t.Ended {
+								if t.Never() {
+									Never expires.
+								} else if t.Ended {
 									Ended after { t.LastDay.Format(time.DateOnly) }.
 								} else {
 									Last day: { t.LastDay.Format(time.DateOnly) }.
@@ -44,19 +46,42 @@ templ tokensSection(v *TokensView, fresh bool, reAuthURL string) {
 			<p class="muted">Your account has no access to a site that uses tokens.</p>
 		} else if fresh {
 			<form method="post" action="/account/tokens" class="token-form">
+				<input type="hidden" name="form" value={ v.FormID } autocomplete="off"/>
 				<label for="token-name">Name</label>
 				<input id="token-name" name="name" required maxlength={ strconv.Itoa(v.MaxName) } autocomplete="off" placeholder="Laptop"/>
 				<fieldset>
 					<legend>Scope</legend>
 					for i, s := range v.Scopes {
-						<label class="scope">
+						<label class="token-choice">
 							<input type="radio" name="scope" value={ s.Name } required checked?={ i == 0 }/>
 							<span><code>{ s.Name }</code> { s.Description }</span>
 						</label>
 					}
 				</fieldset>
-				<label for="token-day">Last day (UTC)</label>
-				<input id="token-day" type="date" name="last_day" required value={ v.DefaultDay } min={ v.FirstDay } max={ v.LastDay }/>
+				<fieldset>
+					<legend>Expires</legend>
+					for _, e := range v.Expiries {
+						<label class="token-choice">
+							<input type="radio" name="expires" value={ strconv.Itoa(e.Days) } required checked?={ e.Default }/>
+							<span>In { strconv.Itoa(e.Days) } days <span class="fine">(last day { e.LastDay })</span></span>
+						</label>
+					}
+					<label class="token-choice">
+						<input type="radio" name="expires" value="date" required/>
+						<span>On a custom date</span>
+					</label>
+					<div class="custom-day">
+						<label for="token-day">Last day (UTC)</label>
+						<input id="token-day" type="date" name="last_day" value={ v.DefaultDay }/>
+					</div>
+					<label class="token-choice">
+						<input type="radio" name="expires" value="never" required aria-describedby="token-never"/>
+						<span>No expiration</span>
+					</label>
+					<p class="fine" id="token-never">
+						If a token without an expiration leaks, even years from now, a person who finds it can use your data until you revoke it.
+					</p>
+				</fieldset>
 				<button type="submit" class="primary">Make the token</button>
 			</form>
 		} else {
@@ -80,8 +105,13 @@ templ NewTokenPage(v NewTokenView, me *Me) {
 				<dd>{ v.Row.Name }</dd>
 				<dt>Scope</dt>
 				<dd><code>{ v.Row.Scope }</code></dd>
-				<dt>Last day</dt>
-				<dd>{ v.Row.LastDay.Format(time.DateOnly) } (UTC)</dd>
+				if v.Row.Never() {
+					<dt>Expires</dt>
+					<dd>Never expires</dd>
+				} else {
+					<dt>Last day</dt>
+					<dd>{ v.Row.LastDay.Format(time.DateOnly) } (UTC)</dd>
+				}
 			</dl>
 			<p class="muted">Keep the token secret. A person who has it can use your data until you revoke it.</p>
 			<p><a class="button" href={ templ.SafeURL(v.AccountURL) }>Back to your account</a></p>

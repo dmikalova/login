@@ -706,12 +706,12 @@ func TestPageViews(t *testing.T) {
 
 func TestNewID(t *testing.T) {
 	id := NewID()
-	if !validID(id) || id[14] != '4' {
+	if !ValidID(id) || id[14] != '4' {
 		t.Fatalf("id %q", id)
 	}
 
-	if validID("not-a-uuid") || validID("00000000-0000-4000-8000-00000000000G") {
-		t.Fatal("validID accepted a bad ID")
+	if ValidID("not-a-uuid") || ValidID("00000000-0000-4000-8000-00000000000G") {
+		t.Fatal("ValidID accepted a bad ID")
 	}
 }
 

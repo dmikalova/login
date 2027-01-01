@@ -3,6 +3,7 @@ package server
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -12,11 +13,17 @@ import (
 	"github.com/dmikalova/login/internal/web"
 )
 
-// The days of the end date of a new personal token.
+// The choices of the expiry of a new personal token that are not a number of
+// days.
 const (
-	tokenDefaultDays = 90
-	tokenMaxDays     = 365
+	expiresOnDate = "date"
+	expiresNever  = "never"
 )
+
+// tokenDefaultDays is the first choice of tokenDays on the form.
+const tokenDefaultDays = 90
+
+var tokenDays = []int{30, tokenDefaultDays, 365}
 
 // scopeDescriptions tell the user what each scope allows. Every scope of
 // client.Scopes needs one: a test checks it.
@@ -115,9 +122,11 @@ func (s *Server) tokenCreate(w http.ResponseWriter, r *http.Request) {
 		}
 
 		token, t, err := s.svc.NewPersonalToken(r.Context(), c.Subject, auth.TokenRequest{
-			Name:    r.PostFormValue("name"),
-			Scope:   r.PostFormValue("scope"),
-			Expires: endOfDay(r.PostFormValue("last_day")),
+			ID:           r.PostFormValue("form"),
+			Name:         r.PostFormValue("name"),
+			Scope:        r.PostFormValue("scope"),
+			Expires:      s.tokenEnd(r),
+			NeverExpires: r.PostFormValue("expires") == expiresNever,
 		})
 
 		code := ""
@@ -131,6 +140,8 @@ func (s *Server) tokenCreate(w http.ResponseWriter, r *http.Request) {
 			code = "tscope"
 		case errors.Is(err, auth.ErrTooManyTokens):
 			code = "tmany"
+		case errors.Is(err, auth.ErrTokenMade):
+			code = "tagain"
 		case err != nil:
 			s.fail(w, r, "make a personal token", err)
 
@@ -149,6 +160,28 @@ func (s *Server) tokenCreate(w http.ResponseWriter, r *http.Request) {
 			AccountURL: "/account",
 		}, s.meOf(r)))
 	})
+}
+
+// tokenEnd returns the end that the form asks for, or the zero time if the
+// form names no end.
+func (s *Server) tokenEnd(r *http.Request) time.Time {
+	choice := r.PostFormValue("expires")
+	if choice == expiresOnDate {
+		return endOfDay(r.PostFormValue("last_day"))
+	}
+
+	for _, days := range tokenDays {
+		if choice == strconv.Itoa(days) {
+			return endOfDay(s.dayIn(days))
+		}
+	}
+
+	return time.Time{}
+}
+
+// dayIn returns the UTC day after a number of days, such as 2027-03-31.
+func (s *Server) dayIn(days int) string {
+	return s.now().UTC().AddDate(0, 0, days).Format(time.DateOnly)
 }
 
 // endOfDay returns the end of a UTC day such as 2027-03-31, or the zero time
@@ -189,12 +222,16 @@ func (s *Server) tokensView(r *http.Request, u store.User) (*web.TokensView, err
 		return nil, err
 	}
 
-	today := s.now().UTC()
 	v := &web.TokensView{
-		FirstDay:   today.Format(time.DateOnly),
-		DefaultDay: today.AddDate(0, 0, tokenDefaultDays).Format(time.DateOnly),
-		LastDay:    today.AddDate(0, 0, tokenMaxDays).Format(time.DateOnly),
+		FormID:     store.NewID(),
+		DefaultDay: s.dayIn(tokenDefaultDays),
 		MaxName:    auth.MaxTokenName,
+	}
+
+	for _, days := range tokenDays {
+		v.Expiries = append(v.Expiries, web.ExpiryChoice{
+			Days: days, LastDay: s.dayIn(days), Default: days == tokenDefaultDays,
+		})
 	}
 
 	for _, t := range tokens {
@@ -211,13 +248,18 @@ func (s *Server) tokensView(r *http.Request, u store.User) (*web.TokensView, err
 }
 
 func (s *Server) tokenRow(t store.PersonalToken) web.TokenRow {
-	return web.TokenRow{
+	row := web.TokenRow{
 		ID:       t.ID,
 		Name:     t.Name,
 		Scope:    t.Scope,
 		LastUsed: t.LastUsedAt,
-		// The token ends with this day, so the day before the end is the last.
-		LastDay: t.ExpiresAt.Add(-time.Second).UTC(),
-		Ended:   !s.now().Before(t.ExpiresAt),
+		Ended:    t.Ended(s.now()),
 	}
+
+	if !t.ExpiresAt.IsZero() {
+		// The token ends with this day, so the day before the end is the last.
+		row.LastDay = t.ExpiresAt.Add(-time.Second).UTC()
+	}
+
+	return row
 }

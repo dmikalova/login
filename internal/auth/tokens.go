@@ -16,34 +16,55 @@ import (
 
 // The limits of the personal tokens (ADR 0009).
 const (
-	// MaxTokenLifetime is one year, plus the rest of the last day.
-	MaxTokenLifetime = 366 * 24 * time.Hour
 	// MaxTokenName is the longest name of a token, in runes.
 	MaxTokenName = 60
 	// MaxTokens bounds the working tokens of a user.
 	MaxTokens = 50
+	// maxTokenYear is the last year that JSON can write, for the export.
+	maxTokenYear = 9999
 )
 
 // The errors of the personal tokens.
 var (
 	// ErrTokenName: the name is empty or too long.
 	ErrTokenName = errors.New("not a name for a token")
-	// ErrTokenExpiry: the end is in the past or too far away.
+	// ErrTokenExpiry: the end is missing, in the past or not a real date.
 	ErrTokenExpiry = errors.New("not an end date for a token")
 	// ErrTokenScope: the domain has no such scope, or the user does not have
 	// its role.
 	ErrTokenScope = errors.New("the user cannot give this scope")
 	// ErrTooManyTokens: the user has MaxTokens tokens.
 	ErrTooManyTokens = errors.New("too many tokens")
+	// ErrTokenMade: the request made a token before.
+	ErrTokenMade = errors.New("the request made a token before")
 	// ErrNoToken: the personal token is unknown, revoked or expired.
 	ErrNoToken = errors.New("no valid personal token")
 )
 
 // TokenRequest asks for a personal token.
 type TokenRequest struct {
-	Name    string
-	Scope   string
-	Expires time.Time
+	// ID is the ID of the new token. The second request with one ID fails, so
+	// a repeated form makes no second token. Another text gives a new ID.
+	ID    string
+	Name  string
+	Scope string
+	// Expires is the end. A token without an end needs NeverExpires, so a
+	// missing date cannot make one.
+	Expires      time.Time
+	NeverExpires bool
+}
+
+// end returns the end of the token, or zero for a token that never ends.
+func (r TokenRequest) end(now time.Time) (time.Time, error) {
+	if r.NeverExpires {
+		return time.Time{}, nil
+	}
+
+	if !r.Expires.After(now) || r.Expires.Year() > maxTokenYear {
+		return time.Time{}, ErrTokenExpiry
+	}
+
+	return r.Expires, nil
 }
 
 // TokensOn reports whether the domain has personal tokens.
@@ -83,8 +104,9 @@ func (s *Service) NewPersonalToken(
 		return "", store.PersonalToken{}, ErrTokenName
 	}
 
-	if !req.Expires.After(now) || req.Expires.After(now.Add(MaxTokenLifetime)) {
-		return "", store.PersonalToken{}, ErrTokenExpiry
+	end, err := req.end(now)
+	if err != nil {
+		return "", store.PersonalToken{}, err
 	}
 
 	u, err := s.Store.User(ctx, userID)
@@ -96,35 +118,63 @@ func (s *Service) NewPersonalToken(
 		return "", store.PersonalToken{}, ErrTokenScope
 	}
 
-	have, err := s.Store.PersonalTokens(ctx, userID)
+	id, err := s.newTokenID(ctx, userID, req.ID)
 	if err != nil {
 		return "", store.PersonalToken{}, err
 	}
 
-	have = slices.DeleteFunc(have, func(t store.PersonalToken) bool {
-		return !now.Before(t.ExpiresAt)
-	})
-	if len(have) >= MaxTokens {
-		return "", store.PersonalToken{}, ErrTooManyTokens
-	}
-
 	t := store.PersonalToken{
-		ID:        store.NewID(),
+		ID:        id,
 		UserID:    userID,
 		Name:      name,
 		Scope:     req.Scope,
 		CreatedAt: now,
-		ExpiresAt: req.Expires,
+		ExpiresAt: end,
 	}
 	token := client.PersonalTokenPrefix + seal.Token()
 
-	if err := s.Store.CreatePersonalToken(ctx, t, s.hash(token)); err != nil {
+	err = s.Store.CreatePersonalToken(ctx, t, s.hash(token))
+	if errors.Is(err, store.ErrConflict) {
+		return "", store.PersonalToken{}, ErrTokenMade
+	}
+
+	if err != nil {
 		return "", store.PersonalToken{}, fmt.Errorf("create a personal token: %w", err)
 	}
 
 	s.auditToken(ctx, "token.create", t)
 
 	return token, t, nil
+}
+
+// newTokenID returns the ID of a new token if the user can have one more.
+func (s *Service) newTokenID(ctx context.Context, userID, want string) (string, error) {
+	have, err := s.Store.PersonalTokens(ctx, userID)
+	if err != nil {
+		return "", err
+	}
+
+	working := 0
+
+	for _, t := range have {
+		if t.ID == want {
+			return "", ErrTokenMade
+		}
+
+		if !t.Ended(s.now()) {
+			working++
+		}
+	}
+
+	if working >= MaxTokens {
+		return "", ErrTooManyTokens
+	}
+
+	if !store.ValidID(want) {
+		return store.NewID(), nil
+	}
+
+	return want, nil
 }
 
 // PersonalTokens returns the personal tokens of a user on every domain.
@@ -166,7 +216,7 @@ type ScopedAccess struct {
 }
 
 // TradePersonalToken trades a personal token for an access token with its
-// scope. The access token never lives longer than the personal token. A
+// scope. The access token never lives past the end of the personal token. A
 // token that is unknown, revoked or expired, or that belongs to another
 // domain, gives ErrNoToken. A user who lost the role of the scope gives
 // ErrTokenScope.
@@ -199,7 +249,10 @@ func (s *Service) TradePersonalToken(ctx context.Context, token string) (ScopedA
 		return ScopedAccess{}, ErrTokenScope
 	}
 
-	ttl := min(AccessTTL, t.ExpiresAt.Sub(now))
+	ttl := AccessTTL
+	if !t.ExpiresAt.IsZero() {
+		ttl = min(ttl, t.ExpiresAt.Sub(now))
+	}
 
 	access, err := s.Signer.SignScoped(&client.ScopedClaims{
 		Issuer:   s.Config.Issuer,
