@@ -3,7 +3,6 @@ package web
 import (
 	"context"
 
-	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/mklv-ui/assets"
 	"github.com/dmikalova/mklv-ui/icons"
 	"github.com/dmikalova/mklv-ui/layout"
@@ -80,21 +79,14 @@ func brandOf(ctx context.Context) *Brand {
 	return KeyforgeCards
 }
 
-// mklvSite is the frame of the mklv.tech pages. It has the themes and the
-// theme cookie of the mklv.tech tools, so a theme choice is the same there.
+// mklvSite is the frame of the mklv.tech pages. It has the default themes and
+// mark of mklv-ui and the theme cookie of the mklv.tech tools, so a theme
+// choice is the same there.
 func mklvSite() *layout.Site {
 	const domain = client.MklvTech
 
 	bundle, err := theme.NewBundle(theme.Config{
-		Default: "slate",
-		Mode:    theme.System,
-		Cookie:  theme.Cookie{Name: "mklv-theme", Domain: string(domain)},
-		Themes: []theme.Spec{
-			{Name: "slate", Label: "Slate", Seed: "#3f6ea8", Tertiary: "#b8762a"},
-			{Name: "moss", Label: "Moss", Seed: "#4a7c59", Tertiary: "#b8762a"},
-			{Name: "plum", Label: "Plum", Seed: "#7d4e8a", Tertiary: "#b8762a"},
-		},
-		Favicon: kfui.Favicon(),
+		Cookie: theme.Cookie{Name: "mklv-theme", Domain: string(domain)},
 	})
 	if err != nil {
 		panic(err) // The themes are fixed values.

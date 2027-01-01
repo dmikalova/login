@@ -57,6 +57,8 @@ settings and the installed app stay on keyforge.cards only.
   of the other.
 - **Return URLs.** The match is exact, on the list of the domain only. No host
   is in both lists.
+  A sign-in on mklv.tech with no return URL ends on `login.mklv.tech/account`,
+  because the home page of mklv.tech has no account menu.
 - **Host header.** It only picks one of the configured login hosts. Each URL
   comes from the config, not from the header. An unknown host gets
   keyforge.cards, as before.

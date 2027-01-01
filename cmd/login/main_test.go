@@ -57,6 +57,13 @@ func TestMklvRedirectURI(t *testing.T) {
 		t.Errorf("domain %+v, config %+v", d, d.Service.Config)
 	}
 
+	// A sign-in with no return URL ends on the page with the sign-out.
+	for _, raw := range []string{"", "https://keyforge.cards/"} {
+		if got := d.Returns.Pick(raw); got != "https://login.mklv.tech/account" {
+			t.Errorf("Pick(%q) = %q", raw, got)
+		}
+	}
+
 	for want, ps := range map[string][]oauth.Provider{
 		"https://login.mklv.tech/callback/discord":      d.Providers,
 		"https://login.keyforge.cards/callback/discord": providers(cfg, cfg.BaseURL),

@@ -283,9 +283,11 @@ func addMklv(cfg config.Config, svc *auth.Service, opts *server.Options) error {
 		BaseURL:      d.BaseURL,
 		CookieDomain: d.CookieDomain,
 		Returns: server.Returns{
-			Hosts:   d.ReturnHosts,
-			Dev:     cfg.Dev,
-			Default: "https://mklv.tech/",
+			Hosts: d.ReturnHosts,
+			Dev:   cfg.Dev,
+			// The home page of mklv.tech has no account menu, so a sign-in
+			// with no return URL must end where a person can sign out.
+			Default: d.BaseURL + "/account",
 		},
 		Brand: web.MklvTech,
 	})
