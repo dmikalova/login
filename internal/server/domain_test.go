@@ -646,6 +646,7 @@ func TestMklvPages(t *testing.T) {
 
 	for _, want := range []string{
 		"<h1>Login to mklv.tech</h1>", "Continue with Google",
+		`href="https://mklv.tech/privacy"`, `href="https://mklv.tech/terms"`,
 		`name="return" value="https://tasks.mklv.tech/"`, `data-hint="mklv_signed_in"`,
 	} {
 		if !strings.Contains(page, want) {
@@ -653,7 +654,7 @@ func TestMklvPages(t *testing.T) {
 		}
 	}
 
-	for _, bad := range []string{"KF Cards", "login.keyforge.cards", "kf_", "kf-theme"} {
+	for _, bad := range []string{"KF Cards", "keyforge.cards", "kf_", "kf-theme"} {
 		if strings.Contains(page, bad) {
 			t.Errorf("the sign-in page has %s", bad)
 		}
@@ -676,7 +677,7 @@ func TestMklvPages(t *testing.T) {
 	page = inlineRe.ReplaceAllString(w.Body.String(), "")
 
 	if w.Code != http.StatusOK || !strings.Contains(page, "Your account") ||
-		strings.Contains(page, "KF Cards") {
+		strings.Contains(page, "KF Cards") || strings.Contains(page, "keyforge.cards") {
 		t.Errorf("account page: %d", w.Code)
 	}
 

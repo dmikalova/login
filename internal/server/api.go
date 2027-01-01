@@ -11,7 +11,6 @@ import (
 	"github.com/dmikalova/login/client"
 	"github.com/dmikalova/login/internal/auth"
 	"github.com/dmikalova/login/internal/store"
-	"github.com/dmikalova/login/internal/web"
 )
 
 // The JSON account API is for the Account dialog of the shared header on
@@ -208,8 +207,8 @@ func (s *Server) apiMe(w http.ResponseWriter, r *http.Request, c *client.Claims,
 			"account":   s.accountHome(),
 			"signOut":   s.o.BaseURL + "/logout",
 			"export":    s.o.BaseURL + "/api/export",
-			"privacy":   web.PrivacyURL,
-			"terms":     web.TermsURL,
+			"privacy":   s.brand.PrivacyURL(),
+			"terms":     s.brand.TermsURL(),
 			"reauth":    s.client.StepUpURL(s.accountHome()),
 			"linkEmail": s.o.BaseURL + "/link/email",
 		},

@@ -32,7 +32,7 @@ templ SignInPage(v SignInView) {
 			}
 			<p class="fine">
 				Accounts are for people 13 and over.
-				See <a href={ templ.SafeURL(PrivacyURL) }>how we use your data</a> and the <a href={ templ.SafeURL(TermsURL) }>terms of use</a>.
+				See <a href={ templ.SafeURL(brandOf(ctx).PrivacyURL()) }>how we use your data</a> and the <a href={ templ.SafeURL(brandOf(ctx).TermsURL()) }>terms of use</a>.
 			</p>
 		</section>
 	}

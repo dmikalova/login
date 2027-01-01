@@ -6,6 +6,7 @@ import (
 	"github.com/dmikalova/mklv-ui/assets"
 	"github.com/dmikalova/mklv-ui/icons"
 	"github.com/dmikalova/mklv-ui/layout"
+	"github.com/dmikalova/mklv-ui/legal"
 	"github.com/dmikalova/mklv-ui/static"
 	"github.com/dmikalova/mklv-ui/theme"
 
@@ -36,6 +37,13 @@ type Brand struct {
 	KeyforgeHub bool
 }
 
+// PrivacyURL is the privacy policy of the sites of the domain. It covers the
+// accounts too.
+func (b *Brand) PrivacyURL() string { return b.Home + legal.PrivacyPath }
+
+// TermsURL is the terms of use of the sites of the domain.
+func (b *Brand) TermsURL() string { return b.Home + legal.TermsPath }
+
 // KeyforgeCards is the brand of login.keyforge.cards and admin.keyforge.cards.
 var KeyforgeCards = &Brand{
 	Site:       Site,
@@ -54,20 +62,21 @@ var KeyforgeCards = &Brand{
 	KeyforgeHub: true,
 }
 
-// MklvTech is the brand of login.mklv.tech and admin.mklv.tech. Its account is the same account
-// as on keyforge.cards, so the texts with an effect there name that domain.
+// MklvTech is the brand of login.mklv.tech and admin.mklv.tech. Its account
+// also works on keyforge.cards. The texts tell about the effect on other
+// sites, but the sites of mklv.tech do not name that domain.
 var MklvTech = &Brand{
 	Site:       mklvSite(""),
 	Name:       "mklv.tech",
 	Title:      "Login to mklv.tech",
 	Home:       "https://mklv.tech",
 	ExportFile: "mklv-account.json",
-	UsernameHelp: "The sites show it as your name. This account is also your keyforge.cards " +
-		"account, so the name changes there too. It has 3 to 20 letters, digits, - and _.",
-	ExportHelp: "The file also has the data that the sites keep for your account, on " +
-		"mklv.tech and on keyforge.cards.",
-	DeleteHelp: "This account is also your keyforge.cards account. This deletes the account and " +
-		"its data at once, with the data that the sites of both domains keep for it. It signs " +
+	UsernameHelp: "The sites show it as your name. This account also works on other sites of " +
+		"the same person, so the name changes there too. It has 3 to 20 letters, digits, - and _.",
+	ExportHelp: "The file also has the data that the other sites with this account keep " +
+		"for you.",
+	DeleteHelp: "This account also works on other sites of the same person. This deletes the " +
+		"account and its data at once, also on those sites. It signs " +
 		"you out everywhere. You cannot undo it.",
 	RolesHelp: "A site role gives a user access to a mklv.tech site. An admin has each role " +
 		"without an entry here. A change reaches the user within 15 minutes.",
@@ -112,7 +121,7 @@ func mklvSite(hubURL string) *layout.Site {
 		panic(err) // The themes are fixed values.
 	}
 
-	login := domain.LoginURL()
+	login, home := domain.LoginURL(), "https://"+string(domain)
 
 	return &layout.Site{
 		Name:        "Login",
@@ -120,7 +129,7 @@ func mklvSite(hubURL string) *layout.Site {
 		Description: "Sign in to the mklv.tech sites",
 		Origin:      login,
 		SiteName:    string(domain),
-		Parent:      layout.Link{URL: "https://" + string(domain), Label: string(domain)},
+		Parent:      layout.Link{URL: home, Label: string(domain)},
 		Files:       static.New(own, static.Mount(assets.Prefix, assets.FS), bundle.Mount()),
 		Theme:       bundle,
 		Styles:      []string{"css/app.css"},
@@ -173,8 +182,8 @@ func mklvSite(hubURL string) *layout.Site {
 			},
 			Source: layout.Link{URL: "https://github.com/dmikalova/login", Label: "Source code"},
 			Links: []layout.Link{
-				{URL: PrivacyURL, Label: "Privacy policy", Icon: icons.Shield},
-				{URL: TermsURL, Label: "Terms of use", Icon: icons.Document},
+				{URL: home + legal.PrivacyPath, Label: "Privacy policy", Icon: icons.Shield},
+				{URL: home + legal.TermsPath, Label: "Terms of use", Icon: icons.Document},
 			},
 		},
 	}
