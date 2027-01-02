@@ -48,6 +48,9 @@ errors and Content Security Policy errors.
 
 ## Rules
 
+- **Use a new browser feature as an enhancement.** A Baseline Newly available
+  feature is allowed if the page still works without it. Do not add a
+  polyfill. Do not use a feature that only one browser engine has.
 - **Keep `client` on the standard library.** Every site imports it.
 - **Store no raw token.** Store the SHA-256 hash of a refresh token, a
   personal token, an email token and a used challenge.
