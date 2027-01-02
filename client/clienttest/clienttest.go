@@ -119,7 +119,7 @@ func (s *Signer) Handler() http.Handler {
 			return
 		}
 
-		if !isLoopback(r.Host) {
+		if !isLoopback(r.Host) || !isLoopback(r.RemoteAddr) {
 			http.NotFound(w, r)
 
 			return
@@ -171,7 +171,7 @@ func (s *Signer) Token(p Person) (string, error) {
 		Issuer:   s.domain.LoginURL(),
 		Audience: s.domain.Audience(),
 		Subject:  p.ID,
-		Session:  "dev",
+		Session:  sessionID(p),
 		IssuedAt: now.Unix(),
 		Expires:  now.Add(devTokenAge).Unix(),
 		AuthTime: now.Unix(),
@@ -187,8 +187,20 @@ func (s *Signer) Token(p Person) (string, error) {
 	})
 }
 
-// isLoopback reports whether a Host header names this machine. The handler
-// answers only there, so a build with the tag on a public address is no open
+// sessionID is the session of a person. The admin has "dev"; each other person
+// has "dev-<username>", so a site with a store of sessions can hold one each.
+func sessionID(p Person) string {
+	if p.Admin {
+		return "dev"
+	}
+
+	return "dev-" + p.Username
+}
+
+// isLoopback reports whether a Host header or a remote address names this
+// machine. The handler checks both: the Host header is chosen by the client,
+// so the remote address is the one that a client cannot set. The handler
+// answers only then, so a build with the tag on a public address is no open
 // door.
 func isLoopback(hostport string) bool {
 	host, _, err := net.SplitHostPort(hostport)

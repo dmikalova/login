@@ -22,7 +22,7 @@ func signIn(
 
 	rec := httptest.NewRecorder()
 	s.Handler().
-		ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://localhost"+clienttest.Path+query, nil))
+		ServeHTTP(rec, local(httptest.NewRequest(http.MethodGet, "http://localhost"+clienttest.Path+query, nil)))
 
 	return rec, rec.Result().Cookies()
 }
@@ -91,7 +91,7 @@ func TestOnlyLocalGet(t *testing.T) {
 		{http.MethodGet, "http://[::1]:8080/dev/sign-in", http.StatusSeeOther},
 	} {
 		rec := httptest.NewRecorder()
-		s.Handler().ServeHTTP(rec, httptest.NewRequest(tc.method, tc.url, nil))
+		s.Handler().ServeHTTP(rec, local(httptest.NewRequest(tc.method, tc.url, nil)))
 
 		if rec.Code != tc.want {
 			t.Errorf("%s %s = %d, want %d", tc.method, tc.url, rec.Code, tc.want)
@@ -164,5 +164,37 @@ func TestMklvDomain(t *testing.T) {
 
 	if !names["mklv_session"] || !names["mklv_signed_in"] {
 		t.Errorf("cookies = %v", names)
+	}
+}
+
+// local makes a request come from the loopback address.
+func local(r *http.Request) *http.Request {
+	r.RemoteAddr = "127.0.0.1:50000"
+
+	return r
+}
+
+// The Host header is set by the client, so the remote address decides too.
+func TestRemoteAddrMustBeLoopback(t *testing.T) {
+	s, _ := clienttest.New(clienttest.Config{})
+
+	rec := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodGet, "http://localhost/dev/sign-in?as=admin", nil)
+	r.RemoteAddr = "192.168.1.20:50000"
+	s.Handler().ServeHTTP(rec, r)
+
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("status = %d, want 404 for a remote address", rec.Code)
+	}
+}
+
+func TestSessionsDiffer(t *testing.T) {
+	s, _ := clienttest.New(clienttest.Config{})
+
+	_, a := signIn(t, s, "?as=admin")
+	_, u := signIn(t, s, "?as=user")
+
+	if a[0].Value == u[0].Value {
+		t.Error("two people have the same token")
 	}
 }
