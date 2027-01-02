@@ -1,8 +1,11 @@
+//go:build devsignin
+
 package clienttest_test
 
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 
 	"github.com/dmikalova/login/client"
@@ -18,7 +21,8 @@ func signIn(
 	t.Helper()
 
 	rec := httptest.NewRecorder()
-	s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, clienttest.Path+query, nil))
+	s.Handler().
+		ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://localhost"+clienttest.Path+query, nil))
 
 	return rec, rec.Result().Cookies()
 }
@@ -74,6 +78,27 @@ func TestPeople(t *testing.T) {
 	}
 }
 
+func TestOnlyLocalGet(t *testing.T) {
+	s, _ := clienttest.New(clienttest.Config{})
+
+	for _, tc := range []struct {
+		method, url string
+		want        int
+	}{
+		{http.MethodPost, "http://localhost/dev/sign-in?as=admin", http.StatusMethodNotAllowed},
+		{http.MethodGet, "http://decks.keyforge.cards/dev/sign-in", http.StatusNotFound},
+		{http.MethodGet, "http://127.0.0.1:8080/dev/sign-in", http.StatusSeeOther},
+		{http.MethodGet, "http://[::1]:8080/dev/sign-in", http.StatusSeeOther},
+	} {
+		rec := httptest.NewRecorder()
+		s.Handler().ServeHTTP(rec, httptest.NewRequest(tc.method, tc.url, nil))
+
+		if rec.Code != tc.want {
+			t.Errorf("%s %s = %d, want %d", tc.method, tc.url, rec.Code, tc.want)
+		}
+	}
+}
+
 func TestBadPerson(t *testing.T) {
 	s, _ := clienttest.New(clienttest.Config{})
 
@@ -92,8 +117,11 @@ func TestNextIsALocalPath(t *testing.T) {
 		`/\evil.example`:     "/",
 		"https://evil.test/": "/",
 		"":                   "/",
+		"/\t/evil.example":   "/",
+		"/\n/evil.example":   "/",
+		"/\r/evil.example":   "/",
 	} {
-		rec, _ := signIn(t, s, "?next="+next)
+		rec, _ := signIn(t, s, "?next="+url.QueryEscape(next))
 		if got := rec.Header().Get("Location"); got != want {
 			t.Errorf("next %q -> %q, want %q", next, got, want)
 		}

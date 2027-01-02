@@ -1,18 +1,21 @@
+//go:build devsignin
+
 // Package clienttest signs a test person in on a site, for local runs and
-// the browser checks of the agents. It is not part of client, so the
-// production code of a site does not contain it: a site wires it in a file
-// with the build tag devsignin (see Tag), and only `mage dev` and the
-// browser checks build with that tag.
+// the browser checks of the agents. It is not part of client, and the build
+// tag devsignin (see Tag) guards it: an import from a build without the tag
+// does not compile. A site wires it in a file with the same tag, and only
+// `mage dev` and the browser checks build with that tag.
 //
 // A Signer makes a key at its start. Its client trusts only that key, so a
 // token of it is not valid on the live site, and a live token is not valid
-// on the local site.
+// on the local site. The handler answers only GET on a loopback host.
 package clienttest
 
 import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"fmt"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -28,12 +31,14 @@ const Path = "/dev/sign-in"
 
 // The IDs of the test people.
 const (
-	DevUserID   = "00000000-0000-4000-8000-0000000000d1"
-	DevOtherID  = "00000000-0000-4000-8000-0000000000d2"
-	DevAdminID  = "00000000-0000-4000-8000-0000000000d3"
-	DevRolesID  = "00000000-0000-4000-8000-0000000000d4"
+	DevUserID  = "00000000-0000-4000-8000-0000000000d1"
+	DevOtherID = "00000000-0000-4000-8000-0000000000d2"
+	DevAdminID = "00000000-0000-4000-8000-0000000000d3"
+	DevRolesID = "00000000-0000-4000-8000-0000000000d4"
+
 	devKeyID    = "dev"
-	devTokenAge = time.Hour
+	devTokenAge = 8 * time.Hour
+	maxAge      = int(devTokenAge / time.Second)
 )
 
 // Person is a test person.
@@ -45,7 +50,7 @@ type Person struct {
 	Roles    []string
 }
 
-// The test people, by the name of the query parameter as=. The default is
+// The test people, by the value of the query parameter as=. The default is
 // "user".
 var people = map[string]Person{
 	"user":  {ID: DevUserID, Name: "Dev Tester", Username: "dev-tester"},
@@ -100,12 +105,24 @@ func (s *Signer) Client() *client.Client { return s.client }
 
 // Handler returns the handler of Path:
 //
-//	/dev/sign-in?as=user|other|admin|roles&next=/path
+//	GET /dev/sign-in?as=user|other|admin|roles&next=/path
 //
 // It sets the session cookie and the signed-in hint, and redirects to next,
-// a path of the site.
+// a path of the site. It answers 404 to a Host that is not loopback.
 func (s *Signer) Handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			http.Error(w, "use GET", http.StatusMethodNotAllowed)
+
+			return
+		}
+
+		if !isLoopback(r.Host) {
+			http.NotFound(w, r)
+
+			return
+		}
+
 		p, ok := people[r.URL.Query().Get("as")]
 		if !ok {
 			if r.URL.Query().Get("as") != "" {
@@ -128,23 +145,19 @@ func (s *Signer) Handler() http.Handler {
 			return
 		}
 
+		// MaxAge ends the cookies with the token, so a long run signs the
+		// person out and does not call the live login service to refresh.
 		http.SetCookie(w, &http.Cookie{
 			Name: s.domain.SessionCookie(), Value: token, Path: "/",
-			HttpOnly: true, SameSite: http.SameSiteLaxMode,
+			MaxAge: maxAge, HttpOnly: true, SameSite: http.SameSiteLaxMode,
 		})
 		// The header asks login about the reader only with the sign-in hint.
 		http.SetCookie(w, &http.Cookie{
 			Name: s.domain.SignedInCookie(), Value: "1", Path: "/",
-			SameSite: http.SameSiteLaxMode,
+			MaxAge: maxAge, SameSite: http.SameSiteLaxMode,
 		})
 
-		next := r.URL.Query().Get("next")
-		if !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") ||
-			strings.HasPrefix(next, `/\`) {
-			next = "/"
-		}
-
-		http.Redirect(w, r, next, http.StatusSeeOther)
+		http.Redirect(w, r, localPath(r.URL.Query().Get("next")), http.StatusSeeOther)
 	})
 }
 
@@ -170,4 +183,35 @@ func (s *Signer) Token(p Person) (string, error) {
 			CardID: "dev", Image: "callofthearchons/002.webp", Crop: [3]int{60, 40, 180},
 		},
 	})
+}
+
+// isLoopback reports whether a Host header names this machine. The handler
+// answers only there, so a build with the tag on a public address is no open
+// door.
+func isLoopback(hostport string) bool {
+	host, _, err := net.SplitHostPort(hostport)
+	if err != nil {
+		host = strings.Trim(hostport, "[]")
+	}
+
+	return host == "localhost" || host == "127.0.0.1" || host == "::1"
+}
+
+// localPath returns next if it is a path of the site, and "/" if it is not.
+// It refuses a backslash and a control character: a browser drops a tab or a
+// line break from a URL, so a tab after the first slash would make
+// "//evil.example".
+func localPath(next string) string {
+	if !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") ||
+		strings.Contains(next, `\`) {
+		return "/"
+	}
+
+	for _, r := range next {
+		if r < 0x20 || r == 0x7f {
+			return "/"
+		}
+	}
+
+	return next
 }
