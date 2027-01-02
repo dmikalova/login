@@ -32,7 +32,7 @@ import (
 const templDir = "internal/web"
 
 func init() {
-	ci.ExtraBuilds = append(ci.ExtraBuilds, templCurrent)
+	ci.ExtraBuilds = append(ci.ExtraBuilds, templCurrent, devSignInBuild)
 }
 
 // Templ regenerates the Go code for the .templ files, then runs ci:fix so the
@@ -177,4 +177,21 @@ func split(src []byte) ([]string, []byte, error) {
 	}
 
 	return imports, buf.Bytes(), nil
+}
+
+// devSignInBuild builds, vets and tests the code behind the tag devsignin,
+// which the build of the shipped image never has.
+func devSignInBuild(context.Context) error {
+	for _, args := range [][]string{
+		{"build", "-o", os.DevNull, "./cmd/login"},
+		{"vet", "./..."},
+		{"test", "./cmd/...", "./client/..."},
+	} {
+		args = slices.Insert(args, 1, "-tags", "devsignin")
+		if err := sh.RunV("go", args...); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }

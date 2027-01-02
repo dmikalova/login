@@ -51,6 +51,20 @@ func main() {
 	}
 }
 
+// devRun is the setup of a local run with the test sign-in. Only the build
+// tag devsignin sets devSignIn (devsignin.go), so the production build
+// never has a devRun.
+type devRun struct {
+	Config config.Config
+	Store  store.Store
+	Keys   client.KeySource
+	// Wrap adds the test sign-in route around the handler.
+	Wrap func(http.Handler) http.Handler
+}
+
+// devSignIn returns the dev run, or nil when the flag is off.
+var devSignIn = func() (*devRun, error) { return nil, nil }
+
 func run() error {
 	secretsPath := flag.String(
 		"secrets",
@@ -62,8 +76,16 @@ func run() error {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	slog.SetDefault(log)
 
-	cfg, err := config.Load(*secretsPath)
+	dev, err := devSignIn()
 	if err != nil {
+		return err
+	}
+
+	var cfg config.Config
+
+	if dev != nil {
+		cfg = dev.Config
+	} else if cfg, err = config.Load(*secretsPath); err != nil {
 		return fmt.Errorf("load the configuration: %w", err)
 	}
 
@@ -77,13 +99,23 @@ func run() error {
 	startCtx, cancel := context.WithTimeout(ctx, startupTimeout)
 	defer cancel()
 
-	db, err := store.Open(startCtx, cfg.DatabaseURL)
-	if err != nil {
-		return err
-	}
-	defer db.Close()
+	var (
+		db      store.Store
+		avatars avatar.Source
+	)
 
-	avatars := loadAvatars(ctx, cfg, log)
+	if dev != nil {
+		db = dev.Store
+	} else {
+		pg, err := store.Open(startCtx, cfg.DatabaseURL)
+		if err != nil {
+			return err
+		}
+		defer pg.Close()
+
+		db, avatars = pg, loadAvatars(ctx, cfg, log)
+	}
+
 	bot := &discordroles.API{
 		Token: cfg.DiscordBotToken,
 		HTTP:  &http.Client{Timeout: discordTimeout},
@@ -147,10 +179,19 @@ func run() error {
 		go opts.SiteData.Run(ctx, sitedata.RetryInterval)
 	}
 
+	if dev != nil {
+		opts.KeySource = dev.Keys
+	}
+
 	srv := server.New(opts)
 	go srv.Cleanup(ctx)
 
-	return serve(ctx, cfg.Port, srv.Handler(), log)
+	h := srv.Handler()
+	if dev != nil {
+		h = dev.Wrap(h)
+	}
+
+	return serve(ctx, cfg.Port, h, log)
 }
 
 // loadAvatars reads the card dataset for the avatars. A failure keeps the
@@ -346,7 +387,7 @@ func serve(ctx context.Context, port string, h http.Handler, log *slog.Logger) e
 // without its config. It returns the inbox for the other alerts.
 func setupInbox(
 	cfg config.Config,
-	db *store.Postgres,
+	db store.Store,
 	opts *server.Options,
 	log *slog.Logger,
 ) *inbox.Inbox {

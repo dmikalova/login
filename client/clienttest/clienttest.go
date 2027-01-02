@@ -75,6 +75,7 @@ type Config struct {
 type Signer struct {
 	domain client.Domain
 	priv   ed25519.PrivateKey
+	keys   client.StaticKeys
 	client *client.Client
 }
 
@@ -92,6 +93,7 @@ func New(cfg Config) (*Signer, error) {
 	return &Signer{
 		domain: cfg.Domain,
 		priv:   priv,
+		keys:   client.StaticKeys{devKeyID: pub},
 		client: client.New(client.Config{
 			Domain: cfg.Domain,
 			Keys:   client.StaticKeys{devKeyID: pub},
@@ -215,3 +217,7 @@ func localPath(next string) string {
 
 	return next
 }
+
+// Keys returns the public key of the Signer as a key source, for a service
+// that verifies the tokens itself, such as the login service.
+func (s *Signer) Keys() client.KeySource { return s.keys }

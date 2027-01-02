@@ -40,7 +40,9 @@ type Options struct {
 	// Keys is nil when sign-in is off (no KEK).
 	Keys *keys.Manager
 	// Ring is nil when sign-in is off.
-	Ring      *seal.Keyring
+	Ring *seal.Keyring
+	// KeySource verifies the access tokens in place of Keys. Nil uses Keys.
+	KeySource client.KeySource
 	Providers []oauth.Provider
 	// EmailOn turns the email form on.
 	EmailOn bool
@@ -140,6 +142,10 @@ func New(o Options) *Server {
 	var ks client.KeySource = client.StaticKeys{}
 	if o.Keys != nil {
 		ks = o.Keys
+	}
+
+	if o.KeySource != nil {
+		ks = o.KeySource
 	}
 
 	s.bind(client.KeyforgeCards, ks)

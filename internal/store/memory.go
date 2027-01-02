@@ -112,7 +112,11 @@ func (m *Memory) CreateUser(_ context.Context, u User, first Identity) (User, Id
 		return User{}, Identity{}, ErrConflict
 	}
 
-	u.ID = NewID()
+	// A set ID is kept, so the local dev run has fixed people.
+	if u.ID == "" {
+		u.ID = NewID()
+	}
+
 	m.users[u.ID] = u
 	first.ID, first.UserID = NewID(), u.ID
 	m.identities[first.ID] = first
