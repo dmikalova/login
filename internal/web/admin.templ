@@ -431,7 +431,7 @@ templ adminDiscordSync(v AdminView) {
 					<form method="post" action={ templ.SafeURL(v.Base + "/discord/" + g.ID + "/links") } class="inline">
 						<label>
 							Discord role
-							<select name="discord_role_id" required>
+							<select class="mk-select" name="discord_role_id" required>
 								for _, r := range g.Roles {
 									<option value={ r.ID }>{ "@" + r.Name }</option>
 								}
@@ -439,7 +439,7 @@ templ adminDiscordSync(v AdminView) {
 						</label>
 						<label>
 							Site role
-							<select name="role" required>
+							<select class="mk-select" name="role" required>
 								for _, r := range v.Discord.SiteRoles {
 									<option value={ r }>{ r }</option>
 								}
@@ -454,7 +454,7 @@ templ adminDiscordSync(v AdminView) {
 			<form method="post" action={ templ.SafeURL(v.Base + "/discord") } class="inline">
 				<label>
 					Server of the bot
-					<select name="guild_id" required>
+					<select class="mk-select" name="guild_id" required>
 						for _, g := range v.Discord.Addable {
 							<option value={ g.ID }>{ g.Name }</option>
 						}
