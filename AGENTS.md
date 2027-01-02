@@ -26,6 +26,7 @@ errors and Content Security Policy errors.
 | Path                    | Role                                                         |
 | ----------------------- | ------------------------------------------------------------ |
 | `client`                | The package that the sites import. Standard library only.    |
+| `client/clienttest`     | The test sign-in. Only with the build tag `devsignin`.       |
 | `cmd/login`             | The Cloud Run entrypoint                                     |
 | `internal/config`       | Reading `/secrets/config.json` and the environment           |
 | `internal/store`        | The Store interface, Postgres, and Memory for tests          |
